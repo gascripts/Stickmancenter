@@ -5,6 +5,7 @@ Solves:
 - Exact tree/rock/structure obstacle registration (`obstacles`) + safe walkable corridors (`walk_x`) so characters NEVER walk into trees or cliff walls!
 """
 import math
+import os
 from functools import lru_cache
 
 import cv2
@@ -13,6 +14,7 @@ import numpy as np
 from .stick import BONE_COL, INK, STONE_COL, STONE_LIGHT, WOOD_COL, WOOD_DARK
 
 SEASONS = ("summer", "spring", "autumn", "winter", "rainy", "dry")
+CUSTOM_PLACE_IMAGES = {}
 
 SEASON_INFO = {
     "spring": {
@@ -1095,7 +1097,14 @@ def _decorate_ground(img, horizon_fn, W, H, ground_col, lw, grass_tufts=True, fg
 
 @lru_cache(maxsize=32)
 def render_place(place_key, W, H, season="summer"):
-    """Draw a rich multi-layered 2D cave-cartoon background plate for all 39 prehistoric locations."""
+    """Draw a rich multi-layered 2D cave-cartoon background plate for all 54+ prehistoric locations (or load custom learned PNG!)."""
+    if place_key in CUSTOM_PLACE_IMAGES and os.path.isfile(CUSTOM_PLACE_IMAGES[place_key]):
+        from PIL import Image as _PILImage
+        im = _PILImage.open(CUSTOM_PLACE_IMAGES[place_key]).convert("RGB")
+        sc = max(W / im.width, H / im.height)
+        im = im.resize((round(im.width * sc), round(im.height * sc)), _PILImage.LANCZOS)
+        x0, y0 = (im.width - W) // 2, (im.height - H) // 2
+        return np.array(im.crop((x0, y0, x0 + W, y0 + H)))
     if place_key == "forest_path":
         place_key = "forest"
     info = PLACES.get(place_key, PLACES["cave_in"])

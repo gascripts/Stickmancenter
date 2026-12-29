@@ -54,6 +54,7 @@ HOLDS = (
     "shield", "bone", "glowing_stone", "horn",
     "hoe", "seed_pouch", "wheat", "ladle",
 )
+CUSTOM_HOLD_SPRITES = {}
 
 INK = (35, 23, 16)
 SKIN = (253, 251, 246)
@@ -1409,8 +1410,31 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
 
 
 def _prop(pen, name, at, s, t, angle_bias=0):
-    """Draw 32 distinct prehistoric tools, weapons, food and daily items."""
+    """Draw 37+ distinct prehistoric tools, weapons, food, daily items & custom learned PNG held items."""
     x, y = at
+    if name in CUSTOM_HOLD_SPRITES:
+        from . import learn
+        img_path, sc_f = CUSTOM_HOLD_SPRITES[name]
+        h_px = max(12, int(230 * sc_f * pen.k))
+        spr, _ = learn.load_custom_png(img_path, h_px, flip=(s < 0))
+        if angle_bias:
+            sh_s, sw_s = spr.shape[:2]
+            rot_m = cv2.getRotationMatrix2D((sw_s / 2.0, sh_s / 2.0), -s * angle_bias, 1.0)
+            spr = cv2.warpAffine(spr, rot_m, (sw_s, sh_s), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        px_c, py_c = pen._tx(x, y)
+        sh_s, sw_s = spr.shape[:2]
+        x0, y0 = int(px_c - sw_s * 0.35), int(py_c - sh_s * 0.72)
+        H_p, W_p = pen.a.shape[:2]
+        sx0, sy0 = max(0, -x0), max(0, -y0)
+        dx0, dy0 = max(0, x0), max(0, y0)
+        cw = min(sw_s - sx0, W_p - dx0)
+        ch = min(sh_s - sy0, H_p - dy0)
+        if cw > 0 and ch > 0:
+            src_roi = spr[sy0:sy0 + ch, sx0:sx0 + cw].astype(np.float32)
+            dst_roi = pen.a[dy0:dy0 + ch, dx0:dx0 + cw].astype(np.float32)
+            a_inv = 1.0 - src_roi[:, :, 3:4] / 255.0
+            pen.a[dy0:dy0 + ch, dx0:dx0 + cw] = np.clip(src_roi + dst_roi * a_inv, 0, 255).astype(np.uint8)
+        return
 
     def rp(pts):
         return _rot(pts, x, y, s * angle_bias) if angle_bias else pts

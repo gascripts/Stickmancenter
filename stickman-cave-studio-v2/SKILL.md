@@ -117,11 +117,13 @@ Whenever the story invents/crafts a **new item/tool/vehicle** (e.g. a special ha
 2. **Check existing hub assets first (`toon.py learn list`)**: If that named item/place already exists in the Central Hub, **REUSE IT 1:1** so returning to that place or using that item ALWAYS shows the exact same visual!
 3. **If it is brand-new, generate the asset FIRST & register it with its exact Thai name** (never overwrites other users' assets — `learn.py` auto-versions duplicate IDs to `_v2`, `_v3` while preserving the original `default`):
    ```bash
-   python3 <skill_dir>/scripts/toon.py learn place     --id bo_nam_un_thui --prompt "prehistoric steaming hot spring..." --keywords "บ่อน้ำอุ่นทุยสวรรค์,บ่อน้ำพุร้อน" --family water
+   python3 <skill_dir>/scripts/toon.py learn place     --id bo_nam_un_thui --prompt "prehistoric steaming hot spring..." --image assets/bo_nam_un_thui.png --keywords "บ่อน้ำอุ่นทุยสวรรค์,บ่อน้ำพุร้อน" --family water
+   python3 <skill_dir>/scripts/toon.py learn item      --id hammer_faapha  --image assets/hammer_faapha.png --keywords "ค้อนฟ้าผ่า"
    python3 <skill_dir>/scripts/toon.py learn animal    --id chao_tao_yak   --image assets/giant_turtle.png --keywords "เจ้าเต่ายักษ์,เต่ายักษ์" --height 0.56
-   python3 <skill_dir>/scripts/toon.py learn prop      --id hammer_faapha  --image assets/hammer_faapha.png --keywords "ค้อนฟ้าผ่า" --height 0.28
+   python3 <skill_dir>/scripts/toon.py learn prop      --id bamboo_boat    --image assets/bamboo_boat.png --keywords "เรือไม้ไผ่" --height 0.28
    python3 <skill_dir>/scripts/toon.py learn character --id sea_chief      --aliases "หัวหน้าเผ่าทะเล,ปู่ทะเล" --preset chief
    python3 <skill_dir>/scripts/toon.py learn keyword   --action swim       --keywords "ดำน้ำ,แหวกว่าย"
+   python3 <skill_dir>/scripts/toon.py audit script.txt                    # 1:1 shot-by-shot audit BEFORE rendering!
    ```
 4. **Share back to Central Hub** so future episodes & other users recall the exact same named item/place:
    ```bash

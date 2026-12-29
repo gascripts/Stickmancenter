@@ -459,8 +459,11 @@ class Scene:
                 "sleep", "lie_down", "crawl", "swim", "throw", "throw_spear", "stab",
                 "fish", "fish_catch", "chop", "cook", "carry", "panic",
             )
-            # True visual half-width in world-X units (head + outstretched arms + weapon)
-            rad_x = max(0.082 if not self.vertical else 0.145, h * aspect * (0.37 if has_wide_pose else 0.29))
+            # True visual half-width in world-X units (wider horizontal clearance for sleepers so heads/feet never overlap!)
+            if action in ("sleep", "lie_down"):
+                rad_x = max(0.115 if not self.vertical else 0.17, h * aspect * 0.44)
+            else:
+                rad_x = max(0.082 if not self.vertical else 0.145, h * aspect * (0.37 if has_wide_pose else 0.29))
             lo = max(0.07, self.cam_lo + rad_x + 0.015)
             hi = min(0.93, self.cam_hi - rad_x - 0.015)
             if lo >= hi:

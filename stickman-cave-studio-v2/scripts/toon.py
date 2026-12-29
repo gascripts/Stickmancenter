@@ -271,7 +271,7 @@ def preview(pr, target, out_dir, first, count):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["split", "check", "refs", "prompts", "preview", "render", "learn", "sync"])
+    ap.add_argument("command", choices=["split", "audit", "check", "refs", "prompts", "preview", "render", "learn", "sync"])
     ap.add_argument("storyboard", nargs="?", default="")
     ap.add_argument("--assets", action="append", default=[], help="โฟลเดอร์ภาพ/เสียงเพิ่มเติม (ใส่ซ้ำได้)")
     ap.add_argument("--out", default="output")
@@ -319,13 +319,17 @@ def main():
         if sub == "list":
             lib = learn.load_merged()
             print(f"Center Hub: {lib['center_repo']}")
-            for sec in ("places", "animals", "props", "characters"):
-                print(f"  {sec} ({len(lib[sec])}): {', '.join(lib[sec].keys()) or '-'}")
+            for sec in ("places", "animals", "props", "items", "characters"):
+                print(f"  {sec} ({len(lib.get(sec, {}))}): {', '.join(lib.get(sec, {}).keys()) or '-'}")
             print(f"  keywords ({len(lib['keywords'])})")
             return 0
         if sub == "place":
-            p = learn.learn_place(a.id, a.prompt, kws, a.ground_y, a.family)
+            p = learn.learn_place(a.id, a.prompt, kws, a.ground_y, a.family, image_path=a.image or None)
             print(f"เรียนรู้ฉากใหม่ '{a.id}' แล้ว -> {p}")
+            return 0
+        if sub == "item":
+            p = learn.learn_item(a.id, a.image, kws, a.scale)
+            print(f"เรียนรู้สิ่งของถือในมือใหม่ '{a.id}' (PNG) แล้ว -> {p}")
             return 0
         if sub == "animal":
             p = learn.learn_animal(a.id, a.image, kws, a.height)
@@ -346,6 +350,23 @@ def main():
             return 0
         print("ใช้: toon.py learn <place|animal|prop|character|keyword|list> ...")
         return 1
+
+    if a.command == "audit":
+        import json as _json
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as td:
+            tmp_sb = os.path.join(td, "audit_sb.json")
+            n_sh, n_ch = split.build(a.storyboard, tmp_sb, a.slug)
+            sb_a = _json.load(open(tmp_sb, encoding="utf-8"))
+        print(f"=== 1:1 AUDIT ({n_sh} shots, {n_ch} chapters) ===")
+        idx_a = 0
+        for ch in sb_a["chapters"]:
+            for sh in ch["shots"]:
+                idx_a += 1
+                acts = ", ".join(f"{x['id']}:{x['action']}" + (f"({x['hold']})" if x.get('hold') else "") for x in sh["actors"])
+                ans = ", ".join(f"{x['kind']}:{x['action']}({x.get('height')})" for x in sh.get("animals", []))
+                print(f"[{idx_a:02d}] bg={sh['bg']:22s} | {acts}" + (f" | animals=[{ans}]" if ans else "") + f" | {sh['text'][:42]}")
+        return 0
 
     if a.command == "split":
         if os.path.exists(a.json):

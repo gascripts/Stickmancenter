@@ -258,6 +258,8 @@ BGM = {
     "calm": (130.81, (1, 1.26, 1.498), (523, 659, 784, 659, 587), 2.4, 0.0),
     "romance": (110.0, (1, 1.26, 1.888), (440, 554, 659, 831, 740, 659), 1.8, 0.0),
     "adventure": (146.83, (1, 1.498, 2), (587, 740, 880, 740, 659, 988), 0.9, 0.0),
+    "action": (92.50, (1, 1.335, 1.498), (370, 440, 494, 554, 440, 659), 0.55, 0.03),
+    "warm": (130.81, (1, 1.26, 1.498), (392, 494, 587, 659, 587, 494), 2.1, 0.0),
     "comedy": (130.81, (1, 1.26, 1.498), (523, 784, 659, 880, 784, 1047), 0.6, 0.0),
 }
 
@@ -283,10 +285,14 @@ def bgm_block(mood, i0, n):
     t = idx / SR
     mix = sum((0.09 / (k + 1) ** 0.5) * np.sin(2 * np.pi * ((root * r * t) % 1.0)) for k, r in enumerate(ratios))
     mix = (mix * (0.65 + 0.35 * np.sin(2 * np.pi * t / 12.0))).astype(np.float32)
-    if mood == "cave":  # tribal hand drums, 100 beats per minute
+    if mood in ("cave", "action"):  # tribal hand drums (100 BPM cave / 150 BPM intense action!)
         mix *= 0.45
-        for off, freq, level in ((0.0, 70, 0.30), (0.9, 150, 0.12), (1.2, 70, 0.22), (1.8, 190, 0.10), (2.1, 150, 0.08)):
-            tb = (t - off) % 2.4
+        step = 1.6 if mood == "action" else 2.4
+        pat = ((0.0, 70, 0.34), (0.4, 160, 0.16), (0.8, 70, 0.28), (1.2, 190, 0.16), (1.4, 150, 0.12)) if mood == "action" else (
+            (0.0, 70, 0.30), (0.9, 150, 0.12), (1.2, 70, 0.22), (1.8, 190, 0.10), (2.1, 150, 0.08)
+        )
+        for off, freq, level in pat:
+            tb = (t - off) % step
             mix += (level * np.sin(2 * np.pi * freq * tb) * np.exp(-tb * 16) * (1 - np.exp(-tb * 600))).astype(np.float32)
     if air:
         a = _air()

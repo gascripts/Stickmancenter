@@ -213,6 +213,7 @@ GIANT_ANIMAL_CUES = (
 )
 CHILD_IDS = ("son", "daughter", "boy", "girl", "baby")
 CUSTOM_ACTION_KEYWORDS = []
+CUSTOM_HOLD_KEYWORDS = []
 
 FAMILY_ROTATION = {
     "forest": [
@@ -550,6 +551,12 @@ def _detect_action_mood_hold(t, n):
         action = "point"
     elif any(w in t for w in ("ทักทาย", "โบกมือ", "สวัสดี", "บ๊ายบาย")):
         action = "wave"
+
+    # Check custom learned named held items FIRST (e.g. "ค้อนฟ้าผ่า" -> hold="hammer_faapha"!)
+    for ck_words, ck_iid in CUSTOM_HOLD_KEYWORDS:
+        if any(w in t for w in ck_words):
+            hold = ck_iid
+            break
 
     # 1:1 Explicit Held-Item Detection (overrides generic tool when user explicitly says "หยิบ/ถือ/ชู + สิ่งของ"!)
     explicit_pick = any(w in t for w in ("หยิบ", "ถือ", "ชู", "คว้า"))

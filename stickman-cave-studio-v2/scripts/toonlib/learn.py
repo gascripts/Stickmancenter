@@ -25,6 +25,7 @@ EMPTY_LIBRARY = {
     "places": {},
     "animals": {},
     "props": {},
+    "items": {},
     "characters": {},
     "keywords": [],
 }
@@ -100,7 +101,7 @@ def load_merged():
             continue
         if data.get("center_repo"):
             merged["center_repo"] = data["center_repo"]
-        for sec in ("places", "animals", "props", "characters"):
+        for sec in ("places", "animals", "props", "items", "characters"):
             for k, item in (data.get(sec) or {}).items():
                 entry = dict(item)
                 if "image" in entry:
@@ -164,6 +165,8 @@ def apply_all():
         }
         if fam in world.FAMILIES and pid not in world.FAMILIES[fam]:
             world.FAMILIES[fam].append(pid)
+        if p.get("_image_abs"):
+            world.CUSTOM_PLACE_IMAGES[pid] = p["_image_abs"]
         kws = tuple(p.get("keywords") or [])
         if kws:
             entry = (kws, pid)
@@ -204,6 +207,17 @@ def apply_all():
             props.VEHICLE_SEAT_H[pid] = float(p["vehicle_seat_h"])
         if p.get("_image_abs"):
             props.CUSTOM_SPRITES[pid] = p["_image_abs"]
+
+    # 3b. Custom Held Items (PNG sprites held directly in character hands!)
+    split.CUSTOM_HOLD_KEYWORDS = []
+    for iid, it in lib.get("items", {}).items():
+        if iid not in stick.HOLDS:
+            stick.HOLDS = tuple(stick.HOLDS) + (iid,)
+        if it.get("_image_abs"):
+            stick.CUSTOM_HOLD_SPRITES[iid] = (it["_image_abs"], float(it.get("scale", 1.0)))
+        kws = [w for w in (it.get("keywords") or []) if w]
+        if kws:
+            split.CUSTOM_HOLD_KEYWORDS.append((tuple(kws), iid))
 
     # 4. Custom Characters
     for cid, c in lib["characters"].items():
@@ -255,16 +269,38 @@ def _unique_id(section_dict, raw_id, allow_overwrite=False):
     return f"{raw_id}_v{ver}", False
 
 
-def learn_place(pid, prompt, keywords=(), ground_y=0.84, family="forest", indoor=False, target_root=None):
+def learn_place(pid, prompt, keywords=(), ground_y=0.84, family="forest", indoor=False, image_path=None, target_root=None):
     root, path, data = _open_target_library(target_root)
     merged = load_merged()["places"]
     final_id, is_default = _unique_id({**merged, **data["places"]}, pid)
-    data["places"][final_id] = {
+    entry = {
         "prompt": prompt,
         "keywords": [k.strip() for k in keywords if k.strip()],
         "ground_y": float(ground_y),
         "family": family,
         "indoor": bool(indoor),
+        "default": is_default,
+        "created_at": int(time.time()),
+    }
+    if image_path and os.path.isfile(image_path):
+        entry["image"] = _copy_asset(image_path, root, "places", final_id)
+    data["places"][final_id] = entry
+    _save_json(path, data)
+    apply_all()
+    return f"{path} (id={final_id})"
+
+
+def learn_item(iid, image_path, keywords=(), scale=1.0, target_root=None):
+    """Register a custom PNG held item (e.g. 'ค้อนฟ้าผ่า') so characters can hold & swing it in their hand!"""
+    root, path, data = _open_target_library(target_root)
+    data.setdefault("items", {})
+    merged = load_merged().get("items", {})
+    final_id, is_default = _unique_id({**merged, **data["items"]}, iid)
+    rel = _copy_asset(image_path, root, "items", final_id)
+    data["items"][final_id] = {
+        "image": rel,
+        "keywords": [k.strip() for k in keywords if k.strip()],
+        "scale": float(scale),
         "default": is_default,
         "created_at": int(time.time()),
     }
@@ -415,8 +451,8 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
     clean_lib = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
                  for k, v in EMPTY_LIBRARY.items()}
     clean_lib["center_repo"] = url
-    for sec in ("places", "animals", "props", "characters"):
-        for k, item in merged[sec].items():
+    for sec in ("places", "animals", "props", "items", "characters"):
+        for k, item in merged.get(sec, {}).items():
             entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
             if item.get("_image_abs") and entry.get("image"):
                 dst = os.path.join(cache, entry["image"])
@@ -431,7 +467,10 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
     st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
     if not st.stdout.strip():
         return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
-    c = subprocess.run(["git", "-C", cache, "commit", "-m", message], capture_output=True, text=True)
+    c = subprocess.run(
+        ["git", "-C", cache, "-c", "user.name=StickmanHub", "-c", "user.email=hub@stickmancenter.local", "commit", "-m", message],
+        capture_output=True, text=True,
+    )
     if c.returncode != 0:
         return False, (c.stderr or c.stdout).strip()
     # Pull --rebase before push so concurrent pushes from multiple users merge cleanly without overwriting!
