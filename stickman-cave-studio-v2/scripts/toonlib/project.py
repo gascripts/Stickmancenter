@@ -111,6 +111,27 @@ class Project:
                 warns.append(f"คำเตือน: แช่ฉาก '{worst_bg}' ติดกัน {worst_streak} ซีนรวด — ควรเปลี่ยนมุมฉากทุก 1-2 ซีน")
         return warns
 
+    def audio_warnings(self):
+        """Warn if any chapter WAV duration severely mismatches Thai text length or produces >6s static shots."""
+        warns = []
+        for ci, ch in enumerate(self.sb.get("chapters", [])):
+            wav = self.find(ch.get("audio"))
+            shots = ch.get("shots", [])
+            if not wav or not shots:
+                continue
+            try:
+                dur_s = len(audio.decode(wav)) / audio.SR
+                chars = sum(self._weight(s) for s in shots)
+                cps = chars / max(0.5, dur_s)
+                if cps < 5.0 or cps > 18.0:
+                    warns.append(f"คำเตือนเสียง chapters[{ci}] ({os.path.basename(wav)}): ความเร็วพูด {cps:.1f} ตัวอักษร/วินาที (ปกติ 8-14) — ตรวจว่าเสียงตรงกับบทครบหรือไม่")
+                avg_shot = dur_s / max(1, len(shots))
+                if avg_shot > 6.0:
+                    warns.append(f"คำเตือนจังหวะ chapters[{ci}]: เฉลี่ย {avg_shot:.1f} วิ/ซีน (ยาวเกิน 6 วิ ภาพจะนิ่งไป ควรแบ่งบีตเพิ่ม)")
+            except Exception:
+                pass
+        return warns
+
     # ---------- validation ----------
     def all_shots(self):
         for c, ch in enumerate(self.sb.get("chapters", [])):

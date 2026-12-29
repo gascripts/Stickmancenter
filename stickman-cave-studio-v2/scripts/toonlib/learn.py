@@ -250,12 +250,34 @@ def _open_target_library(target_root=None):
 
 
 def _copy_asset(src_path, root, subfolder, asset_id):
-    ext = os.path.splitext(src_path)[1].lower() or ".png"
-    rel = os.path.join("custom_assets", subfolder, f"{asset_id}{ext}").replace("\\", "/")
+    """Auto-optimize & compress learned images before storing in custom_assets/ to prevent GitHub repo bloat!"""
+    if subfolder == "places":
+        rel = f"custom_assets/places/{asset_id}.jpg"
+        dst = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        im = Image.open(src_path).convert("RGB")
+        if im.width > 1920 or im.height > 1080:
+            im.thumbnail((1920, 1080), Image.LANCZOS)
+        im.save(dst, format="JPEG", quality=86, optimize=True)
+        return rel
+
+    # Animals, props, held items: auto-key pure green screen, trim margins, cap height at 512px, save optimized RGBA PNG!
+    rel = f"custom_assets/{subfolder}/{asset_id}.png"
     dst = os.path.join(root, rel)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    if os.path.abspath(src_path) != os.path.abspath(dst):
-        shutil.copy2(src_path, dst)
+    im = Image.open(src_path).convert("RGBA")
+    arr = np.array(im)
+    if int(arr[:, :, 3].min()) == 255:
+        g_mask = (arr[:, :, 1] > 180) & (arr[:, :, 0] < 110) & (arr[:, :, 2] < 110)
+        if g_mask.mean() > 0.15:
+            arr[g_mask, 3] = 0
+    ys, xs = np.where(arr[:, :, 3] > 12)
+    if len(xs) > 0 and len(ys) > 0:
+        arr = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    im_clean = Image.fromarray(arr, mode="RGBA")
+    if im_clean.height > 512 or im_clean.width > 512:
+        im_clean.thumbnail((512, 512), Image.LANCZOS)
+    im_clean.save(dst, format="PNG", optimize=True)
     return rel
 
 
@@ -438,7 +460,7 @@ def sync_upgrade(repo_url=None):
 
 
 def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
-    """Merge local learned assets into the Stickmancenter clone, commit & push for all users."""
+    """Conflict-free JSON-level merge into Stickmancenter clone, commit & push (retries cleanly on concurrent race!)."""
     url = repo_url or _center_repo()
     cache = _shared_dir()
     if not os.path.isdir(os.path.join(cache, ".git")):
@@ -446,36 +468,91 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
         if not ok:
             return False, info
 
-    # Merge skill + cwd custom_library.json & custom_assets/ into cache
-    merged = load_merged()
-    clean_lib = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
-                 for k, v in EMPTY_LIBRARY.items()}
-    clean_lib["center_repo"] = url
-    for sec in ("places", "animals", "props", "items", "characters"):
-        for k, item in merged.get(sec, {}).items():
-            entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
-            if item.get("_image_abs") and entry.get("image"):
-                dst = os.path.join(cache, entry["image"])
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                if os.path.abspath(item["_image_abs"]) != os.path.abspath(dst):
-                    shutil.copy2(item["_image_abs"], dst)
-            clean_lib[sec][k] = entry
-    clean_lib["keywords"] = merged["keywords"]
-    _save_json(os.path.join(cache, "custom_library.json"), clean_lib)
+    local_merged = load_merged()
+    for attempt in range(2):
+        # 1. Always pull latest remote state FIRST so we merge at JSON key level (ZERO text merge conflicts!)
+        subprocess.run(["git", "-C", cache, "checkout", "--", "custom_library.json"], capture_output=True, text=True)
+        subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, text=True, timeout=15)
 
-    subprocess.run(["git", "-C", cache, "add", "custom_library.json", "custom_assets"], capture_output=True, text=True)
-    st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
-    if not st.stdout.strip():
-        return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
-    c = subprocess.run(
-        ["git", "-C", cache, "-c", "user.name=StickmanHub", "-c", "user.email=hub@stickmancenter.local", "commit", "-m", message],
-        capture_output=True, text=True,
-    )
-    if c.returncode != 0:
-        return False, (c.stderr or c.stdout).strip()
-    # Pull --rebase before push so concurrent pushes from multiple users merge cleanly without overwriting!
-    subprocess.run(["git", "-C", cache, "pull", "--rebase"], capture_output=True, text=True, timeout=15)
-    p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)
-    if p.returncode != 0:
-        return False, f"commit ในเครื่องแล้ว แต่ push ไม่ผ่าน (ตรวจสิทธิ์ GitHub): {(p.stderr or p.stdout).strip()}"
-    return True, f"อัปโหลดของใหม่ขึ้นคลังกลาง {url} เรียบร้อยแล้ว!"
+        remote_path = os.path.join(cache, "custom_library.json")
+        remote_lib = _load_json(remote_path) or {
+            k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+            for k, v in EMPTY_LIBRARY.items()
+        }
+        remote_lib["center_repo"] = url
+
+        # 2. Key-by-key JSON merge: preserve ALL remote keys; add any new local keys (auto-versioning if content differs!)
+        for sec in ("places", "animals", "props", "items", "characters"):
+            remote_lib.setdefault(sec, {})
+            for k, item in local_merged.get(sec, {}).items():
+                entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
+                if k in remote_lib[sec]:
+                    # Same key already on remote — keep remote as default unless identical; if different, auto-version!
+                    rem_cmp = {rk: rv for rk, rv in remote_lib[sec][k].items() if rk not in ("created_at", "default")}
+                    loc_cmp = {lk: lv for lk, lv in entry.items() if lk not in ("created_at", "default")}
+                    if rem_cmp == loc_cmp:
+                        continue
+                    final_k, _ = _unique_id(remote_lib[sec], k)
+                    entry["default"] = False
+                else:
+                    final_k = k
+                if item.get("_image_abs") and entry.get("image"):
+                    ext = os.path.splitext(entry["image"])[1] or ".png"
+                    sub = os.path.basename(os.path.dirname(entry["image"])) or sec
+                    entry["image"] = f"custom_assets/{sub}/{final_k}{ext}"
+                    dst = os.path.join(cache, entry["image"])
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    if os.path.abspath(item["_image_abs"]) != os.path.abspath(dst):
+                        shutil.copy2(item["_image_abs"], dst)
+                remote_lib[sec][final_k] = entry
+
+        remote_lib.setdefault("keywords", [])
+        for kw in local_merged.get("keywords", []):
+            if kw not in remote_lib["keywords"]:
+                remote_lib["keywords"].append(kw)
+
+        _save_json(remote_path, remote_lib)
+        subprocess.run(["git", "-C", cache, "add", "custom_library.json", "custom_assets"], capture_output=True, text=True)
+        st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
+        if not st.stdout.strip():
+            return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
+        c = subprocess.run(
+            ["git", "-C", cache, "-c", "user.name=StickmanHub", "-c", "user.email=hub@stickmancenter.local", "commit", "-m", message],
+            capture_output=True, text=True,
+        )
+        if c.returncode != 0:
+            return False, (c.stderr or c.stdout).strip()
+        p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)
+        if p.returncode == 0:
+            return True, f"อัปโหลดของใหม่ขึ้นคลังกลาง {url} เรียบร้อยแล้ว (JSON merge ปลอดภัย 0 conflict)!"
+        # If another user pushed 1 second earlier, reset our local commit and retry clean JSON merge once!
+        subprocess.run(["git", "-C", cache, "reset", "--hard", "HEAD~1"], capture_output=True, text=True)
+    return False, f"push ไม่ผ่าน (ตรวจสิทธิ์ GitHub หรือการเชื่อมต่อ): {(p.stderr or p.stdout).strip()}"
+
+
+def export_offline_zip(out_zip):
+    """Bundle latest skill + merged custom_library.json + all custom_assets into one offline-ready ZIP."""
+    import zipfile as _zf
+    merged = load_merged()
+    os.makedirs(os.path.dirname(os.path.abspath(out_zip)), exist_ok=True)
+    with _zf.ZipFile(out_zip, "w", _zf.ZIP_DEFLATED) as zf:
+        for root, dirs, files in os.walk(SKILL_ROOT):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for fn in files:
+                if fn == "custom_library.json":
+                    continue
+                full = os.path.join(root, fn)
+                rel = os.path.join("stickman-cave-studio-v2", os.path.relpath(full, SKILL_ROOT))
+                zf.write(full, rel)
+        clean_lib = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+                     for k, v in EMPTY_LIBRARY.items()}
+        clean_lib["center_repo"] = merged.get("center_repo", _center_repo())
+        for sec in ("places", "animals", "props", "items", "characters"):
+            for k, item in merged.get(sec, {}).items():
+                entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
+                if item.get("_image_abs") and entry.get("image") and os.path.isfile(item["_image_abs"]):
+                    zf.write(item["_image_abs"], os.path.join("stickman-cave-studio-v2", entry["image"]))
+                clean_lib[sec][k] = entry
+        clean_lib["keywords"] = merged.get("keywords", [])
+        zf.writestr("stickman-cave-studio-v2/custom_library.json", json.dumps(clean_lib, ensure_ascii=False, indent=2))
+    return True, f"ส่งออกไฟล์ Offline ZIP พร้อมคลังข้อมูลล่าสุดแล้ว -> {out_zip} ({os.path.getsize(out_zip):,} bytes)"

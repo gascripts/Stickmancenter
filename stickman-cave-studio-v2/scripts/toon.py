@@ -306,6 +306,9 @@ def main():
         sub = (a.storyboard or "upgrade").lower()
         if sub == "push":
             ok, msg = learn.sync_push(a.message, a.repo or None)
+        elif sub == "export":
+            out_z = a.out if a.out.endswith(".zip") else os.path.join(a.out, "stickman-cave-studio-v2_offline.zip")
+            ok, msg = learn.export_offline_zip(out_z)
         elif sub == "upgrade":
             ok, msg = learn.sync_upgrade(a.repo or None)
         else:
@@ -354,6 +357,13 @@ def main():
     if a.command == "audit":
         import json as _json
         import tempfile as _tf
+        lib = learn.load_merged()
+        print("=== EXISTING HUB LEARNED ASSETS (เช็กก่อนสร้างซ้ำ!) ===")
+        for sec in ("places", "items", "animals", "props", "characters"):
+            entries = lib.get(sec, {})
+            if entries:
+                summary = ", ".join(f"{k}({','.join(v.get('keywords', v.get('aliases', []))[:2])})" for k, v in entries.items())
+                print(f"  {sec}: {summary}")
         with _tf.TemporaryDirectory() as td:
             tmp_sb = os.path.join(td, "audit_sb.json")
             n_sh, n_ch = split.build(a.storyboard, tmp_sb, a.slug)
@@ -363,9 +373,11 @@ def main():
         for ch in sb_a["chapters"]:
             for sh in ch["shots"]:
                 idx_a += 1
+                est_s = max(2.0, split.weight(sh["text"]) / split.CPS)
+                flag = " [!ยาว]" if est_s > 4.5 else ""
                 acts = ", ".join(f"{x['id']}:{x['action']}" + (f"({x['hold']})" if x.get('hold') else "") for x in sh["actors"])
                 ans = ", ".join(f"{x['kind']}:{x['action']}({x.get('height')})" for x in sh.get("animals", []))
-                print(f"[{idx_a:02d}] bg={sh['bg']:22s} | {acts}" + (f" | animals=[{ans}]" if ans else "") + f" | {sh['text'][:42]}")
+                print(f"[{idx_a:02d}] ({est_s:.1f}s{flag}) bg={sh['bg']:22s} | {acts}" + (f" | animals=[{ans}]" if ans else "") + f" | {sh['text'][:40]}")
         return 0
 
     if a.command == "split":
@@ -393,7 +405,7 @@ def main():
         print(f"พบปัญหา {len(errors)} รายการ:\n  " + "\n  ".join(errors[:60]))
         return 1
     if a.command == "check":
-        for w in pr.diversity_warnings():
+        for w in pr.diversity_warnings() + pr.audio_warnings():
             print(w)
         shots = sum(len(c["shots"]) for c in pr.sb["chapters"])
         est = sum(pr._estimate(s) for c in pr.sb["chapters"] for s in c["shots"])
