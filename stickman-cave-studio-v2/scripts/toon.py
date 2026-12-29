@@ -24,6 +24,8 @@ def _auto_bootstrap_from_hub():
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "sync":
         return
+    # Snapshot-lock during render/preview so concurrent hub updates NEVER alter scenes mid-render!
+    allow_pull = not (len(sys.argv) >= 2 and sys.argv[1] in ("render", "preview"))
     cache = os.environ.get("STICKMAN_SHARED_DIR", os.path.join(os.path.expanduser("~"), ".stickmancenter"))
     repo = os.environ.get("STICKMAN_CENTER_REPO", "https://github.com/gascripts/Stickmancenter.git")
     stamp = os.path.join(cache, ".last_sync")
@@ -33,7 +35,7 @@ def _auto_bootstrap_from_hub():
             need_pull = (time.time() - float(open(stamp, encoding="utf-8").read().strip())) > 300.0
         except Exception:
             need_pull = True
-    if need_pull:
+    if allow_pull and need_pull:
         try:
             if os.path.isdir(os.path.join(cache, ".git")):
                 subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, timeout=10)

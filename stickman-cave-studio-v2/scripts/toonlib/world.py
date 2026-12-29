@@ -237,6 +237,67 @@ PLACES = {
         "props": [{"kind": "bush", "x": 0.20, "y": 0.72, "height": 0.16}],
         "cg_fx": ["fireflies"],
     },
+    "tree_branch_camp": {
+        "family": "forest",
+        "prompt": "high up on a giant wide sturdy horizontal prehistoric tree branch overlooking lush treetops and sky below, leafy boughs framing top edges, flat wide bark surface for sleeping or sitting safely above the jungle" + NOBODY,
+        "ground_y": 0.80,
+        "walk_x": [0.14, 0.86],
+        "indoor": False,
+        "motion": [
+            {"type": "clouds", "area": [0.08, 0.02, 0.84, 0.24], "amount": 0.8},
+            {"type": "leaves", "area": [0.05, 0.05, 0.90, 0.55], "amount": 0.75},
+        ],
+        "obstacles": [],
+        "props": [],
+        "cg_fx": ["fireflies"],
+    },
+    "travel_valley_road": {
+        "family": "plain",
+        "prompt": "sweeping prehistoric journey trail winding across a wide sunlit green-and-ochre valley toward distant blue mountains, drifting clouds, clear wide dirt road" + NOBODY,
+        "ground_y": 0.85,
+        "walk_x": [0.12, 0.88],
+        "indoor": False,
+        "motion": [
+            {"type": "clouds", "area": [0.05, 0.02, 0.90, 0.25], "amount": 0.95},
+            {"type": "grass", "area": [0.0, 0.62, 1.0, 0.14], "amount": 0.85},
+        ],
+        "obstacles": [{"x": 0.76, "y": 0.81, "rx": 0.08, "ry": 0.042, "kind": "boulder"}],
+        "props": [{"kind": "boulder", "x": 0.76, "y": 0.81, "height": 0.16}],
+        "cg_fx": ["sun_shafts"],
+    },
+    "mountain_waterfall_cliff": {
+        "family": "mountain",
+        "prompt": "dramatic high prehistoric mountain cliff with a tall silver waterfall cascading down rocky ledges into a misty pool beside a stone trail" + NOBODY,
+        "ground_y": 0.84,
+        "water_y": 0.70,
+        "walk_x": [0.14, 0.86],
+        "indoor": False,
+        "motion": [
+            {"type": "waterfall", "area": [0.54, 0.12, 0.24, 0.56], "amount": 1.0},
+            {"type": "water", "direction": 0, "area": [0.0, 0.56, 1.0, 0.15], "amount": 0.85},
+        ],
+        "obstacles": [{"x": 0.20, "y": 0.80, "rx": 0.08, "ry": 0.042, "kind": "rock_pile"}],
+        "props": [{"kind": "rock_pile", "x": 0.20, "y": 0.80, "height": 0.16}],
+        "cg_fx": ["water_caustics"],
+    },
+    "hot_spring_oasis": {
+        "family": "water",
+        "prompt": "steaming prehistoric natural turquoise hot spring surrounded by smooth volcanic boulders, rising white steam wisps and lush tropical ferns" + NOBODY,
+        "ground_y": 0.85,
+        "water_y": 0.70,
+        "walk_x": [0.14, 0.86],
+        "indoor": False,
+        "motion": [
+            {"type": "smoke", "area": [0.15, 0.34, 0.70, 0.32], "amount": 0.85},
+            {"type": "water", "direction": 0, "area": [0.0, 0.56, 1.0, 0.15], "amount": 0.75},
+        ],
+        "obstacles": [],
+        "props": [
+            {"kind": "fern", "x": 0.14, "y": 0.74, "height": 0.18},
+            {"kind": "fern", "x": 0.86, "y": 0.74, "height": 0.18},
+        ],
+        "cg_fx": ["sun_shafts"],
+    },
 
     # ==================== 11 DISTINCT CAVE SCENES (ฉากในถ้ำ 11 แบบไม่ซ้ำกัน!) ====================
     "cave_in": {
@@ -1327,10 +1388,33 @@ def render_place(place_key, W, H, season="summer"):
         cv2.line(img, (0, wy0), (W, wy0), INK, lw)
         for rx_w in range(40, W - 40, int(max(60, W * 0.09))):
             cv2.line(img, (rx_w, wy0 + int((wy1 - wy0) * 0.45)), (rx_w + 38, wy0 + int((wy1 - wy0) * 0.45)), (196, 234, 250), max(2, lw - 1), cv2.LINE_AA)
-        if place_key == "waterfall":
-            cv2.rectangle(img, (int(W * 0.38), int(H * 0.20)), (int(W * 0.58), wy1), (178, 228, 250), -1)
-            cv2.line(img, (int(W * 0.38), int(H * 0.20)), (int(W * 0.38), wy1), INK, lw)
-            cv2.line(img, (int(W * 0.58), int(H * 0.20)), (int(W * 0.58), wy1), INK, lw)
+        if place_key in ("waterfall", "mountain_waterfall_cliff"):
+            wx0_f = int(W * (0.54 if place_key == "mountain_waterfall_cliff" else 0.38))
+            wx1_f = int(W * (0.74 if place_key == "mountain_waterfall_cliff" else 0.58))
+            cv2.rectangle(img, (wx0_f, int(H * 0.14)), (wx1_f, wy1), (178, 228, 250), -1)
+            cv2.line(img, (wx0_f, int(H * 0.14)), (wx0_f, wy1), INK, lw)
+            cv2.line(img, (wx1_f, int(H * 0.14)), (wx1_f, wy1), INK, lw)
+
+    # Special Tree-Branch Camp foreground (giant horizontal mossy bough for sleeping/sitting UP IN THE TREE!)
+    if place_key == "tree_branch_camp":
+        # Distant green treetop canopy below the branch!
+        for cx_t in range(0, W + 120, int(max(90, W * 0.11))):
+            cv2.circle(img, (cx_t, int(H * 0.72)), int(W * 0.09), (74, 126, 56), -1, cv2.LINE_AA)
+            cv2.circle(img, (cx_t, int(H * 0.72)), int(W * 0.09), INK, lw, cv2.LINE_AA)
+        # Giant sturdy horizontal tree branch spanning entire width at y = 0.76..0.94!
+        by0, by1 = int(H * 0.76), int(H * 0.96)
+        cv2.rectangle(img, (0, by0), (W, by1), (138, 88, 46), -1)
+        cv2.line(img, (0, by0), (W, by0), INK, lw + 2)
+        cv2.line(img, (0, by1), (W, by1), INK, lw + 2)
+        for bx_l in range(40, W - 40, int(max(120, W * 0.14))):
+            cv2.line(img, (bx_l, by0 + int(H * 0.07)), (bx_l + int(W * 0.08), by0 + int(H * 0.07)), WOOD_DARK, lw + 1)
+            cv2.ellipse(img, (bx_l + 30, by0), (int(W * 0.04), int(H * 0.018)), 0, 0, 360, (96, 156, 62), -1, cv2.LINE_AA)
+        # Leafy branches framing top corners
+        for cx_top, cy_top in ((int(W * 0.06), int(H * 0.08)), (int(W * 0.94), int(H * 0.08))):
+            cv2.circle(img, (cx_top, cy_top), int(W * 0.11), (82, 142, 58), -1, cv2.LINE_AA)
+            cv2.circle(img, (cx_top, cy_top), int(W * 0.11), INK, lw + 1, cv2.LINE_AA)
+        _add_paper_texture(img, 5)
+        return img
 
     # ---------------- WALKABLE GROUND PLANE ----------------
     ground_col = (

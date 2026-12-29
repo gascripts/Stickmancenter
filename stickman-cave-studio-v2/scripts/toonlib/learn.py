@@ -72,9 +72,12 @@ def _load_json(path):
 
 
 def _save_json(path, data):
+    """Atomic JSON write (.tmp -> os.replace) so concurrent reads/writes NEVER corrupt custom_library.json!"""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
 
 
 def _resolve_asset(root, rel_path):
@@ -401,7 +404,9 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
     c = subprocess.run(["git", "-C", cache, "commit", "-m", message], capture_output=True, text=True)
     if c.returncode != 0:
         return False, (c.stderr or c.stdout).strip()
-    p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True)
+    # Pull --rebase before push so concurrent pushes from multiple users merge cleanly without overwriting!
+    subprocess.run(["git", "-C", cache, "pull", "--rebase"], capture_output=True, text=True, timeout=15)
+    p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)
     if p.returncode != 0:
         return False, f"commit ในเครื่องแล้ว แต่ push ไม่ผ่าน (ตรวจสิทธิ์ GitHub): {(p.stderr or p.stdout).strip()}"
     return True, f"อัปโหลดของใหม่ขึ้นคลังกลาง {url} เรียบร้อยแล้ว!"
