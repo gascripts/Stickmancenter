@@ -1094,9 +1094,33 @@ def _decorate_ground(img, horizon_fn, W, H, ground_col, lw, grass_tufts=True, fg
                 cv2.polylines(img, [pts], True, INK, max(2, lw - 1), cv2.LINE_AA)
 
 
-@lru_cache(maxsize=32)
+def _infer_custom_place(place_key):
+    """Infinite Procedural Scene Resolver: ANY custom bg name gets its own matching biome & unique seeded layout (NEVER falls back to cave_in!)."""
+    k = str(place_key).lower()
+    if any(w in k for w in ("cave", "cavern", "grotto", "tunnel", "ถ้ำ")):
+        return {"family": "cave", "indoor": ("mouth" not in k and "ปากถ้ำ" not in k), "ground_y": 0.84, "walk_x": [0.14, 0.86],
+                "water_y": 0.70 if any(w in k for w in ("pool", "water", "สระ", "น้ำ")) else None}
+    if any(w in k for w in ("snow", "ice", "winter", "glacier", "หิมะ", "น้ำแข็ง")):
+        return {"family": "winter", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86], "default_season": "winter"}
+    if any(w in k for w in ("volcano", "lava", "magma", "ภูเขาไฟ", "ลาวา")):
+        return {"family": "volcano", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+    if any(w in k for w in ("river", "lake", "stream", "waterfall", "pond", "beach", "sea", "coast", "swamp", "spring", "flood", "แม่น้ำ", "น้ำตก", "ลำธาร", "ทะเล", "บ่อน้ำ")):
+        return {"family": "water", "indoor": False, "ground_y": 0.85, "water_y": 0.70, "walk_x": [0.14, 0.86]}
+    if any(w in k for w in ("mountain", "cliff", "peak", "ridge", "hill", "canyon", "valley", "เขา", "ผา", "หุบ")):
+        return {"family": "mountain", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+    if any(w in k for w in ("night", "moon", "star", "dark", "กลางคืน", "มืด")):
+        return {"family": "night", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+    if any(w in k for w in ("village", "camp", "hut", "house", "farm", "plaza", "market", "หมู่บ้าน", "บ้าน", "ไร่", "แคมป์")):
+        return {"family": "village", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+    if any(w in k for w in ("plain", "savanna", "steppe", "meadow", "grass", "road", "field", "ทุ่ง", "ถนน")):
+        return {"family": "plain", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+    # Default to lush prehistoric forest/wilderness (NEVER cave_in!)
+    return {"family": "forest", "indoor": False, "ground_y": 0.84, "walk_x": [0.14, 0.86]}
+
+
+@lru_cache(maxsize=64)
 def render_place(place_key, W, H, season="summer"):
-    """Draw a rich multi-layered 2D cave-cartoon background plate for all 54+ prehistoric locations (or load custom learned PNG!)."""
+    """Draw a rich multi-layered 2D cave-cartoon background plate for all 54+ presets AND unlimited custom bg names!"""
     if place_key in CUSTOM_PLACE_IMAGES and os.path.isfile(CUSTOM_PLACE_IMAGES[place_key]):
         from PIL import Image as _PILImage
         im = _PILImage.open(CUSTOM_PLACE_IMAGES[place_key]).convert("RGB")
@@ -1106,7 +1130,10 @@ def render_place(place_key, W, H, season="summer"):
         return np.array(im.crop((x0, y0, x0 + W, y0 + H)))
     if place_key == "forest_path":
         place_key = "forest"
-    info = PLACES.get(place_key, PLACES["cave_in"])
+    is_custom = place_key not in PLACES
+    info = PLACES[place_key] if not is_custom else _infer_custom_place(place_key)
+    seed_val = sum((i + 1) * ord(ch) for i, ch in enumerate(str(place_key))) % 99991
+    rng_p = np.random.default_rng(seed_val)
     eff_season = info.get("default_season", season) or "summer"
     img = np.zeros((H, W, 3), np.uint8)
     gy = int(H * info.get("ground_y", 0.84))
@@ -1383,10 +1410,24 @@ def render_place(place_key, W, H, season="summer"):
 
     else:
         mt_col = (188, 146, 102) if info.get("family") == "plain" else (126, 152, 122)
-        mts = [(0, horizon), (int(W * 0.18), int(H * 0.48)), (int(W * 0.38), int(H * 0.56)),
-               (int(W * 0.58), int(H * 0.44)), (int(W * 0.76), int(H * 0.52)), (int(W * 0.90), int(H * 0.45)), (W, horizon)]
+        if is_custom:
+            # Unique seeded mountain silhouette & distant trees for every custom bg key!
+            mt_col = tuple(int(np.clip(c + int(rng_p.integers(-18, 19)), 40, 230)) for c in mt_col)
+            mts = [(0, horizon)]
+            for kx in range(1, 6):
+                px_m = int(W * (kx / 6.0 + float(rng_p.uniform(-0.04, 0.04))))
+                py_m = int(H * float(rng_p.uniform(0.38, 0.56)))
+                mts.append((px_m, py_m))
+            mts.append((W, horizon))
+        else:
+            mts = [(0, horizon), (int(W * 0.18), int(H * 0.48)), (int(W * 0.38), int(H * 0.56)),
+                   (int(W * 0.58), int(H * 0.44)), (int(W * 0.76), int(H * 0.52)), (int(W * 0.90), int(H * 0.45)), (W, horizon)]
         cv2.fillPoly(img, [np.array(mts, np.int32)], mt_col, cv2.LINE_AA)
         cv2.polylines(img, [np.array(mts, np.int32)], False, INK, lw, cv2.LINE_AA)
+        if is_custom and info.get("family") in ("forest", "village", "water"):
+            leaf_c = (212, 118, 46) if eff_season == "autumn" else ((188, 212, 224) if eff_season == "winter" else (84, 142, 58))
+            for tx_c in (float(rng_p.uniform(0.05, 0.14)), float(rng_p.uniform(0.86, 0.95))):
+                _draw_lush_tree(img, int(W * tx_c), horizon + 4, int(W * 0.17), int(H * float(rng_p.uniform(0.42, 0.52))), lw, leaf_c)
 
     # Water band
     if info.get("water_y"):

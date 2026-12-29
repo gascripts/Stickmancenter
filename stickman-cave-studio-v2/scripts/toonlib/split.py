@@ -118,14 +118,22 @@ JOURNEY_PLACES = (
     "beach_coast", "night_sky",
 )
 
-# Exact sub-location & activity-to-place keywords (checked first for 1:1 scene alignment!)
+# Activity-only default places: ONLY used if no location is active yet!
+# Never teleports characters OUT of their current biome (e.g. drumming in a cave stays in the cave, NOT totem_plaza!).
+ACTIVITY_DEFAULT_PLACES = (
+    (("ทำอาหาร", "ทำกับข้าว", "ต้มซุป", "คนหม้อ", "ย่างเนื้อ", "ปิ้งย่าง", "ปรุงอาหาร", "ปรุงรส", "หั่นเนื้อ", "เตรียมวัตถุดิบ", "หุงข้าว", "ผัด", "แกง", "ก่อไฟ", "ปั่นไฟ"), "camp_fire"),
+    (("ลับขวาน", "ทำอาวุธ", "โต๊ะหิน", "กะเทาะหิน", "ประดิษฐ์"), "craft_yard"),
+    (("ตีกลอง", "ดวล"), "totem_plaza"),
+)
+
+# Exact geographic sub-location keywords (ONLY real places!)
 EXACT_PLACE_KEYWORDS = (
     (("สร้างบ้าน", "ต่อบ้าน", "โครงบ้าน", "ตอกไม้"), "home_construction"),
     (("บ้านไม้", "ออกจากถ้ำ", "บ้านใหม่", "หมู่บ้านใหม่", "ที่อยู่อาศัย"), "new_village"),
     (("ปลูกพืช", "ปลูกผัก", "ทำนา", "ไร่นา", "แปลงผัก", "พรวนดิน", "รดน้ำ", "เก็บเกี่ยว", "เกี่ยวข้าว", "หยอดเมล็ด"), "farm_field"),
     (("เครื่องเล่น", "ชิงช้า", "ไม้กระดก", "สไลเดอร์", "สนามเด็กเล่น"), "playground"),
     (("น้ำท่วม", "น้ำหลาก", "ท่วม"), "flooded_valley"),
-    (("ทำอาหาร", "ทำกับข้าว", "ในครัว", "ครัวหน้าถ้ำ", "เตาไฟ", "ต้มซุป", "คนหม้อ", "ย่างเนื้อ", "ปิ้งย่าง", "ปรุงอาหาร", "ปรุงรส", "หั่นเนื้อ", "เตรียมวัตถุดิบ", "หุงข้าว", "ผัด", "แกง", "ก่อไฟ", "ปั่นไฟ"), "camp_fire"),
+    (("ในครัว", "ครัวหน้าถ้ำ", "ลานก่อไฟ", "รอบกองไฟ"), "camp_fire"),
     (("นอนบนต้นไม้", "นอนบนกิ่งไม้", "บนกิ่งไม้", "กิ่งไม้ใหญ่", "ยอดไม้ใหญ่", "บ้านบนต้นไม้"), "tree_branch_camp"),
     (("บ่อน้ำพุร้อน", "น้ำพุร้อน", "ออนเซ็น"), "hot_spring_oasis"),
     (("น้ำตกบนเขา", "น้ำตกภูเขา", "ผาน้ำตก"), "mountain_waterfall_cliff"),
@@ -161,9 +169,8 @@ EXACT_PLACE_KEYWORDS = (
     (("ยอดเขา", "หน้าผา", "ยอดผา"), "cliff_peak"),
     (("อาทิตย์ตก", "เย็นย่ำ", "พลบค่ำ"), "sunset_ridge"),
     (("รอยแยก", "แผ่นดินแยก"), "lava_cracks"),
-    (("ลับขวาน", "ทำอาวุธ", "โต๊ะหิน", "กะเทาะหิน", "ประดิษฐ์"), "craft_yard"),
     (("เก็บเสบียง", "กองเสบียง"), "food_storage_camp"),
-    (("ตีกลอง", "ลานพิธี", "ชนเผ่าคู่แข่ง", "ดวล"), "totem_plaza"),
+    (("ลานพิธี", "ชนเผ่าคู่แข่ง"), "totem_plaza"),
 )
 
 # Biome-family keywords: rotates across sub-scenes of that family ONLY when exploring/traveling!
@@ -323,7 +330,13 @@ class _SceneDirector:
             else:
                 chosen = self.last_place
 
-        # 4. Very first shot with no location keyword yet -> start at cave_mouth (iconic home base)
+        # 4. Very first shot with no location keyword yet -> check activity default place or cave_mouth
+        if chosen is None:
+            for words, pl in ACTIVITY_DEFAULT_PLACES:
+                if any(w in t_pos for w in words):
+                    chosen = pl
+                    self.cur_family = world.PLACES[pl].get("family", "village")
+                    break
         if chosen is None:
             chosen = "cave_mouth"
             self.cur_family = "cave"

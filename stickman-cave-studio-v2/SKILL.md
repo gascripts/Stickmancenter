@@ -1,10 +1,10 @@
 ---
 name: stickman-cave-studio-v2
-version: "2.7"
-updated_at: "2026-12-29 12:45 +07:00"
-description: "[v2.7 | Updated 2026-12-29 12:45 +07:00] Produce Thai stickman cartoon videos starring 'ไอ้ทุย' (Ai Thui) in the prehistoric cave & wilderness world (Dual-Mode topic or full script, strict 1:1 narration acting with ZERO filler scene loops, 54 biomes incl. 11 caves + 11 forests + tree-branch camp, 82+ natural poses, grounded sitting/sleeping/riding, 25 wild animals & pets, DIY vehicles, Stone-Age carved rock cover font, Self-Learning & Stickmancenter auto-update hub). Renders 16:9 YouTube MP4, Stone-Age thumbnail PNG and 9:16 Shorts MP4 with Thai/EN subtitles, syllable lip-sync, living backgrounds, BGM and SFX."
+version: "2.8"
+updated_at: "2026-12-29 13:00 +07:00"
+description: "[v2.8 | Updated 2026-12-29 13:00 +07:00] Produce Thai stickman cartoon videos starring 'ไอ้ทุย' (Ai Thui) in the prehistoric cave & wilderness world (Dual-Mode topic or full script, strict 1:1 location-locked acting with ZERO cross-location reuse, 54 presets + UNLIMITED custom procedural/AI scenes, 82+ natural poses, grounded sitting/sleeping/riding, 25 wild animals & pets, DIY vehicles, Stone-Age carved rock cover font, Self-Learning & Stickmancenter auto-update hub). Renders 16:9 YouTube MP4, Stone-Age thumbnail PNG and 9:16 Shorts MP4 with Thai/EN subtitles, syllable lip-sync, living backgrounds, BGM and SFX."
 ---
-# Stickman Cave Studio v2.7 (Updated: 2026-12-29 12:45 +07:00) — starring "ไอ้ทุย"
+# Stickman Cave Studio v2.8 (Updated: 2026-12-29 13:00 +07:00) — starring "ไอ้ทุย"
 
 Tell any topic through **"ไอ้ทุย" (`thui`)**, his family, pets and rival prehistoric tribes across 44 locations and all seasons. Run to the finished files without asking for storyboard approval. Deliver:
 
@@ -141,7 +141,9 @@ python3 <skill_dir>/scripts/toon.py split script.txt --json storyboard.json --sl
 **CRITICAL RULE — 1:1 MATCH WITH NARRATION (`บทบรรยายกับภาพต้องตรงกัน 1:1 ห้ามทำคนละเรื่อง!`):**
 Before rendering, audit **EVERY SINGLE SHOT** in `storyboard.json` against its `text`:
 1. **Action 1:1**: If `text` says cooking (`ทำอาหาร/ต้ม/ย่าง/หั่น`), the actor MUST do `stir_pot`/`cook`/`grill`/`cut` next to a `cooking_pot`/`stone_grill`/`campfire` — **NEVER** `walk` or `run`! Only use `walk`/`run` when the narration literally describes walking, running, traveling, or chasing — and ALWAYS give a real `to_x` (`|to_x - x| >= 0.16`) so characters NEVER walk in place.
-2. **Location (`bg`) 1:1 — ZERO UNRELATED FILLER SCENES (`ห้ามตัดไปฉากไม่เกี่ยวมาฉายวนซ้ำเด็ดขาด!`)**: Keep `bg` strictly matched to where the narration happens (`camp_fire` ONLY when cooking/around a fire, `hollow_log_woods` ONLY when talking about a hollow log, `river` for fishing, `farm_field` for planting, etc.). **NEVER** recycle `forest` (walking around a log) or `camp_fire` as random filler when a story talks about something else! If the story needs a new location not in the 54 presets, **CREATE it first** with `toon.py learn place --image ...` instead of reusing an unrelated scene!
+2. **Location (`bg`) 1:1 — ZERO CROSS-LOCATION REUSE & UNLIMITED CUSTOM SCENES (`ห้ามตัดข้ามกลับไปฉากเดิมที่คนละสถานที่!`)**:
+   - **NEVER reuse an earlier scene/illustration from a different location** (e.g., if everyone laughed in the cave earlier, and now they laugh in the forest, keep the **FOREST** `bg` with `action: "laugh"` — NEVER cut back to the cave laughing scene!).
+   - **UNLIMITED Custom Scenes**: You are NOT limited to the 54 built-in presets! Invent as many unique `bg` keys as the story needs (e.g. `muddy_river_bend`, `sunny_berry_glade`, `snowy_pine_pass`, `deep_cave_tunnel`). The engine renders a unique procedural scene matching the biome name automatically (never falling back to `cave_in`), AND you can paint a bespoke PNG + register it with `toon.py learn place --image ...`!
 3. **Props, Held Items & Cast 1:1**: If `text` mentions a pot, fish, axe, wife, mammoth, stone cart, or swing, put that exact `prop`, `hold`, `actor` (`wife`/`dad`/`mom`/`son`/`daughter`/`rival_chief`), `mount`, `vehicle`, or `toy` in the shot.
 4. **Add `en` subtitles, `fx`, `sfx`, and `shorts`** for vertical video.
 ```bash
