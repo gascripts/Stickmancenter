@@ -125,9 +125,9 @@ Whenever the story invents/crafts a **new item/tool/vehicle** (e.g. a special ha
    python3 <skill_dir>/scripts/toon.py learn keyword   --action swim       --keywords "ดำน้ำ,แหวกว่าย"
    python3 <skill_dir>/scripts/toon.py audit script.txt                    # 1:1 shot-by-shot audit BEFORE rendering!
    ```
-4. **Share back to Central Hub** so future episodes & other users recall the exact same named item/place:
+4. **Share back to Central Hub** (auto-generates a Thai commit summary listing every new item/place & creator!):
    ```bash
-   python3 <skill_dir>/scripts/toon.py sync push --message "Add named asset: ค้อนฟ้าผ่า"
+   python3 <skill_dir>/scripts/toon.py sync push
    ```
 
 Then split the script into a 1:1 storyboard:

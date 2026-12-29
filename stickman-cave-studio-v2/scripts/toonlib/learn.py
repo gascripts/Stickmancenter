@@ -477,8 +477,8 @@ def sync_upgrade(repo_url=None):
     return True, f"{msg} | อัปเดตเอ็นจินล่าสุดเรียบร้อย (synced_modules={copied}, active_hub={cache_skill})"
 
 
-def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
-    """Conflict-free JSON-level merge into Stickmancenter clone, commit & push (retries cleanly on concurrent race!)."""
+def sync_push(message="", repo_url=None):
+    """Conflict-free JSON-level merge into Stickmancenter clone, commit & push with automatic Thai summary!"""
     url = repo_url or _center_repo()
     cache = _shared_dir()
     if not os.path.isdir(os.path.join(cache, ".git")):
@@ -487,6 +487,7 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
             return False, info
 
     local_merged = load_merged()
+    sec_th = {"places": "ฉาก", "items": "ของถือ", "animals": "สัตว์", "props": "อุปกรณ์", "characters": "ตัวละคร"}
     for attempt in range(2):
         # 1. Always pull latest remote state FIRST so we merge at JSON key level (ZERO text merge conflicts!)
         subprocess.run(["git", "-C", cache, "checkout", "--", "custom_library.json"], capture_output=True, text=True)
@@ -500,14 +501,15 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
         remote_lib["center_repo"] = url
 
         # 2. Key-by-key JSON merge: preserve ALL remote keys; add any new local keys (auto-versioning if content differs!)
+        added_summary = []
         for sec in ("places", "animals", "props", "items", "characters"):
             remote_lib.setdefault(sec, {})
+            new_names = []
             for k, item in local_merged.get(sec, {}).items():
                 entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
                 if k in remote_lib[sec]:
-                    # Same key already on remote — keep remote as default unless identical; if different, auto-version!
-                    rem_cmp = {rk: rv for rk, rv in remote_lib[sec][k].items() if rk not in ("created_at", "default")}
-                    loc_cmp = {lk: lv for lk, lv in entry.items() if lk not in ("created_at", "default")}
+                    rem_cmp = {rk: rv for rk, rv in remote_lib[sec][k].items() if rk not in ("created_at", "default", "created_by")}
+                    loc_cmp = {lk: lv for lk, lv in entry.items() if lk not in ("created_at", "default", "created_by")}
                     if rem_cmp == loc_cmp:
                         continue
                     final_k, _ = _unique_id(remote_lib[sec], k)
@@ -523,26 +525,38 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
                     if os.path.abspath(item["_image_abs"]) != os.path.abspath(dst):
                         shutil.copy2(item["_image_abs"], dst)
                 remote_lib[sec][final_k] = entry
+                lbl = (entry.get("keywords") or entry.get("aliases") or [final_k])[0]
+                new_names.append(f"{lbl} ({final_k})" if lbl != final_k else final_k)
+            if new_names:
+                added_summary.append(f"เพิ่ม{sec_th[sec]} [{', '.join(new_names)}]")
 
         remote_lib.setdefault("keywords", [])
+        new_kw = 0
         for kw in local_merged.get("keywords", []):
             if kw not in remote_lib["keywords"]:
                 remote_lib["keywords"].append(kw)
+                new_kw += 1
+        if new_kw:
+            added_summary.append(f"เพิ่มคำศัพท์ {new_kw} รายการ")
 
         _save_json(remote_path, remote_lib)
         subprocess.run(["git", "-C", cache, "add", "custom_library.json", "custom_assets"], capture_output=True, text=True)
         st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
         if not st.stdout.strip():
             return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
+        who = _current_user()
+        commit_msg = message.strip() if (message and message.strip()) else (
+            f"อัปเดตคลังกลางโดย {who}: " + (", ".join(added_summary) if added_summary else "อัปเดตข้อมูลและไฟล์ภาพ")
+        )
         # Use the user's real Git identity if configured; only fall back to StickmanHub on unconfigured machines!
         has_name = subprocess.run(["git", "-C", cache, "config", "user.name"], capture_output=True, text=True).stdout.strip()
         has_email = subprocess.run(["git", "-C", cache, "config", "user.email"], capture_output=True, text=True).stdout.strip()
         git_cmd = ["git", "-C", cache]
         if not has_name:
-            git_cmd += ["-c", f"user.name={_current_user()}"]
+            git_cmd += ["-c", f"user.name={who}"]
         if not has_email:
             git_cmd += ["-c", "user.email=hub@stickmancenter.local"]
-        c = subprocess.run(git_cmd + ["commit", "-m", message], capture_output=True, text=True)
+        c = subprocess.run(git_cmd + ["commit", "-m", commit_msg], capture_output=True, text=True)
         if c.returncode != 0:
             return False, (c.stderr or c.stdout).strip()
         p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)

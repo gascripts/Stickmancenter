@@ -299,7 +299,7 @@ def main():
     ap.add_argument("--action", default="")
     ap.add_argument("--hold", default="")
     ap.add_argument("--repo", default="", help="URL คลังกลาง GitHub (ค่าเริ่มต้น Stickmancenter.git)")
-    ap.add_argument("--message", default="Update learned assets in Stickmancenter")
+    ap.add_argument("--message", default="", help="ข้อความ Commit ภาษาไทย (เว้นว่างให้ระบบสรุปภาษาไทยให้อัตโนมัติ)")
     a = ap.parse_args()
 
     if a.command == "sync":
