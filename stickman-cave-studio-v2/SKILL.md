@@ -107,20 +107,25 @@ python3 <skill_dir>/scripts/toon.py sync upgrade
 - **Mode B — User pastes a full script** (e.g. `EP.1`–`EP.3` with `ผู้เล่าเรื่อง:` / `ไอ้ทุย:` / `ญา:` / `ปู่ผู้เฒ่า:` or `@role` tags):
   Preserve the user's exact script 100% verbatim in `script.txt` (do NOT cut or rewrite their lines!).
 
-### 1.5. Self-Learning: Create Missing Assets BEFORE Rendering (`สร้างของใหม่ก่อนเรนเดอร์`)
-Scan `script.txt` for any place, animal, prop/vehicle, or character NOT yet in the built-in library or `toon.py learn list`. If anything new is needed (e.g. a giant prehistoric turtle, hot spring, bamboo boat, or new tribe character):
-1. **Generate the asset FIRST** (matching `style_cave.png`: flat 2D cave cartoon, thick dark outline, transparent or pure `#00FF00` background for animals/props).
-2. **Register & learn it** so the engine renders it natively AND saves it to `custom_library.json`:
+### 1.5. Self-Learning & Mandatory Naming Rule (`กฎตั้งชื่อเฉพาะให้ของใหม่และสถานที่ใหม่เสมอ!`)
+**MANDATORY NAMING RULE FOR WORLD CONTINUITY:**
+Whenever the story invents/crafts a **new item/tool/vehicle** (e.g. a special hammer, raft, cart), discovers a **new place** (e.g. a secret waterfall, hot spring, new cave), or introduces a **new animal/pet/character**:
+1. **ALWAYS give it a distinct, memorable Thai name right in the script!**
+   - Example (item): *"สร้างเสร็จแล้ว! ข้าขอตั้งชื่อค้อนหินยักษ์อันนี้ว่า **'ค้อนฟ้าผ่า'**!"*
+   - Example (place): *"ว้าว บ่อน้ำพุร้อนแห่งนี้ ข้าขอตั้งชื่อว่า **'บ่อน้ำอุ่นทุยสวรรค์'**!"*
+   - Example (pet/animal): *"ตั้งชื่อเจ้าหมาตัวนี้ว่า **'เจ้าด่าง'**!"*
+2. **Check existing hub assets first (`toon.py learn list`)**: If that named item/place already exists in the Central Hub, **REUSE IT 1:1** so returning to that place or using that item ALWAYS shows the exact same visual!
+3. **If it is brand-new, generate the asset FIRST & register it with its exact Thai name** (never overwrites other users' assets — `learn.py` auto-versions duplicate IDs to `_v2`, `_v3` while preserving the original `default`):
    ```bash
-   python3 <skill_dir>/scripts/toon.py learn place     --id hot_spring  --prompt "prehistoric steaming hot spring..." --keywords "บ่อน้ำพุร้อน,น้ำพุร้อน" --family water
-   python3 <skill_dir>/scripts/toon.py learn animal    --id giant_turtle --image assets/giant_turtle.png --keywords "เต่ายักษ์,เต่า" --height 0.56
-   python3 <skill_dir>/scripts/toon.py learn prop      --id bamboo_boat  --image assets/bamboo_boat.png  --keywords "เรือไม้ไผ่" --height 0.28
-   python3 <skill_dir>/scripts/toon.py learn character --id sea_chief    --aliases "หัวหน้าเผ่าทะเล,ปู่ทะเล" --preset chief
-   python3 <skill_dir>/scripts/toon.py learn keyword   --action swim     --keywords "ดำน้ำ,แหวกว่าย"
+   python3 <skill_dir>/scripts/toon.py learn place     --id bo_nam_un_thui --prompt "prehistoric steaming hot spring..." --keywords "บ่อน้ำอุ่นทุยสวรรค์,บ่อน้ำพุร้อน" --family water
+   python3 <skill_dir>/scripts/toon.py learn animal    --id chao_tao_yak   --image assets/giant_turtle.png --keywords "เจ้าเต่ายักษ์,เต่ายักษ์" --height 0.56
+   python3 <skill_dir>/scripts/toon.py learn prop      --id hammer_faapha  --image assets/hammer_faapha.png --keywords "ค้อนฟ้าผ่า" --height 0.28
+   python3 <skill_dir>/scripts/toon.py learn character --id sea_chief      --aliases "หัวหน้าเผ่าทะเล,ปู่ทะเล" --preset chief
+   python3 <skill_dir>/scripts/toon.py learn keyword   --action swim       --keywords "ดำน้ำ,แหวกว่าย"
    ```
-3. **Share back to Central Hub** (when GitHub push access is available):
+4. **Share back to Central Hub** so future episodes & other users recall the exact same named item/place:
    ```bash
-   python3 <skill_dir>/scripts/toon.py sync push --message "Add new learned assets"
+   python3 <skill_dir>/scripts/toon.py sync push --message "Add named asset: ค้อนฟ้าผ่า"
    ```
 
 Then split the script into a 1:1 storyboard:

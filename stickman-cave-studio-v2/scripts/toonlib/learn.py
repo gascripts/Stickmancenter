@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 
 import cv2
 import numpy as np
@@ -244,41 +245,61 @@ def _copy_asset(src_path, root, subfolder, asset_id):
     return rel
 
 
+def _unique_id(section_dict, raw_id, allow_overwrite=False):
+    """Never overwrite another user's learned asset: auto-version to <id>_v2, <id>_v3 if already taken!"""
+    if allow_overwrite or raw_id not in section_dict:
+        return raw_id, (raw_id not in section_dict)
+    ver = 2
+    while f"{raw_id}_v{ver}" in section_dict:
+        ver += 1
+    return f"{raw_id}_v{ver}", False
+
+
 def learn_place(pid, prompt, keywords=(), ground_y=0.84, family="forest", indoor=False, target_root=None):
     root, path, data = _open_target_library(target_root)
-    data["places"][pid] = {
+    merged = load_merged()["places"]
+    final_id, is_default = _unique_id({**merged, **data["places"]}, pid)
+    data["places"][final_id] = {
         "prompt": prompt,
         "keywords": [k.strip() for k in keywords if k.strip()],
         "ground_y": float(ground_y),
         "family": family,
         "indoor": bool(indoor),
+        "default": is_default,
+        "created_at": int(time.time()),
     }
     _save_json(path, data)
     apply_all()
-    return path
+    return f"{path} (id={final_id})"
 
 
 def learn_animal(aid, image_path, keywords=(), height=0.46, width_ratio=1.15, flyer=False, mount_seat_h=None, target_root=None):
     root, path, data = _open_target_library(target_root)
-    rel = _copy_asset(image_path, root, "animals", aid)
+    merged = load_merged()["animals"]
+    final_id, is_default = _unique_id({**merged, **data["animals"]}, aid)
+    rel = _copy_asset(image_path, root, "animals", final_id)
     entry = {
         "image": rel,
         "keywords": [k.strip() for k in keywords if k.strip()],
         "height": float(height),
         "width_ratio": float(width_ratio),
         "flyer": bool(flyer),
+        "default": is_default,
+        "created_at": int(time.time()),
     }
     if mount_seat_h is not None:
         entry["mount_seat_h"] = float(mount_seat_h)
-    data["animals"][aid] = entry
+    data["animals"][final_id] = entry
     _save_json(path, data)
     apply_all()
-    return path
+    return f"{path} (id={final_id})"
 
 
 def learn_prop(pid, image_path, keywords=(), height=0.30, rx=0.075, ry=0.045, passable=True, vehicle_seat_h=None, target_root=None):
     root, path, data = _open_target_library(target_root)
-    rel = _copy_asset(image_path, root, "props", pid)
+    merged = load_merged()["props"]
+    final_id, is_default = _unique_id({**merged, **data["props"]}, pid)
+    rel = _copy_asset(image_path, root, "props", final_id)
     entry = {
         "image": rel,
         "keywords": [k.strip() for k in keywords if k.strip()],
@@ -286,18 +307,27 @@ def learn_prop(pid, image_path, keywords=(), height=0.30, rx=0.075, ry=0.045, pa
         "rx": float(rx),
         "ry": float(ry),
         "passable": bool(passable),
+        "default": is_default,
+        "created_at": int(time.time()),
     }
     if vehicle_seat_h is not None:
         entry["vehicle_seat_h"] = float(vehicle_seat_h)
-    data["props"][pid] = entry
+    data["props"][final_id] = entry
     _save_json(path, data)
     apply_all()
-    return path
+    return f"{path} (id={final_id})"
 
 
 def learn_character(cid, aliases=(), preset="man", hide=None, hair=None, headband=None, feathers=False, target_root=None):
     root, path, data = _open_target_library(target_root)
-    entry = {"preset": preset, "aliases": [a.strip() for a in aliases if a.strip()]}
+    merged = load_merged()["characters"]
+    final_id, is_default = _unique_id({**merged, **data["characters"]}, cid)
+    entry = {
+        "preset": preset,
+        "aliases": [a.strip() for a in aliases if a.strip()],
+        "default": is_default,
+        "created_at": int(time.time()),
+    }
     if hide:
         entry["hide"] = [int(x) for x in hide]
     if hair:
@@ -306,10 +336,10 @@ def learn_character(cid, aliases=(), preset="man", hide=None, hair=None, headban
         entry["headband"] = [int(x) for x in headband]
     if feathers:
         entry["feathers"] = True
-    data["characters"][cid] = entry
+    data["characters"][final_id] = entry
     _save_json(path, data)
     apply_all()
-    return path
+    return f"{path} (id={final_id})"
 
 
 def learn_keyword(action, words, hold=None, target_root=None):
