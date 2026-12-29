@@ -269,8 +269,11 @@ def preview(pr, target, out_dir, first, count):
         print("->", p)
 
 
+SKILL_VERSION = "v2.6 (2026-12-29 10:05 +07:00)"
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"stickman-cave-studio-v2 {SKILL_VERSION}")
     ap.add_argument("command", choices=["split", "audit", "check", "refs", "prompts", "preview", "render", "learn", "sync"])
     ap.add_argument("storyboard", nargs="?", default="")
     ap.add_argument("--assets", action="append", default=[], help="โฟลเดอร์ภาพ/เสียงเพิ่มเติม (ใส่ซ้ำได้)")
@@ -323,6 +326,7 @@ def main():
         kws = [w.strip() for w in a.keywords.split(",") if w.strip()]
         if sub == "list":
             lib = learn.load_merged()
+            print(f"Skill Version: {SKILL_VERSION}")
             print(f"Center Hub: {lib['center_repo']}")
             for sec in ("places", "animals", "props", "items", "characters"):
                 print(f"  {sec} ({len(lib.get(sec, {}))}): {', '.join(lib.get(sec, {}).keys()) or '-'}")
