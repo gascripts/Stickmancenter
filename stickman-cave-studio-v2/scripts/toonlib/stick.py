@@ -28,6 +28,12 @@ ACTIONS = (
     "build", "hammer_house", "plant", "sow", "water_plant", "harvest", "hoe",
     "stir_pot", "grill", "ride", "drive", "play_toy", "swing_play", "seesaw_play", "slide_play",
     "fight", "punch", "kick", "block", "duel", "dodge", "ko", "dizzy",
+    # 22 Expressive Natural Everyday & Cinematic Story Poses
+    "hands_on_hips", "proud_pose", "arms_crossed", "hug", "comfort", "shiver", "cold",
+    "shrug", "clap", "applaud", "bow", "wai", "trip", "fall",
+    "paddle", "row", "wave_torch", "scare_beast", "lift", "carry_child",
+    "reach", "wipe_sweat", "rub_eyes", "tiptoe", "peek", "present", "show_off",
+    "whisper", "beg", "pray", "point_up", "look_up",
 )
 
 MOODS = (
@@ -894,6 +900,23 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
             d_sw = math.sin(t * 7.5 + side * math.pi)
             a1 = (-20 if side == 0 else 20) + 28 * d_sw
             a2 = a1 - 38 * max(0.0, d_sw * (1 if side else -1))
+        elif action in ("trip", "fall"):
+            # Dynamic stumble-and-pitch-forward fall!
+            fl_q = min(1.0, t / 0.55)
+            a1 = face * (-48 * fl_q if side == 0 else 36 * fl_q)
+            a2 = face * (-72 * fl_q if side == 0 else -18 * fl_q)
+        elif action in ("shiver", "cold"):
+            shv = 6 * math.sin(t * 42.0 + side)
+            a1 = face * (20 + shv if side == 1 else 14 - shv)
+            a2 = -face * (22 if side == 1 else 18)
+        elif action in ("tiptoe", "peek"):
+            tt = 14 * math.sin(t * 4.5 + side * math.pi) if moving else 0
+            a1 = face * (18 + tt if side == 1 else -14 + tt)
+            a2 = face * (-24 if side == 1 else -28)
+        elif action in ("hands_on_hips", "proud_pose", "present", "show_off", "arms_crossed"):
+            # Confident wide natural stance
+            a1 = (-18 if side == 0 else 20)
+            a2 = a1 * 0.55
         elif mood == "scared":
             # Knock-kneed trembling legs
             a1 = (24 if side == 0 else 34) * face
@@ -902,8 +925,10 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
             a1 = (-24 if side == 0 else 24)
             a2 = a1 * 0.75
         else:
-            a1 = (-12 if side == 0 else 12)
-            a2 = a1 * 0.5
+            # Organic slightly-asymmetric relaxed weight-shifted stance (never robotic symmetry!)
+            sw_idle = math.sin(t * 1.7) * 3.5
+            a1 = (-15 + sw_idle if side == 0 else 11 + sw_idle)
+            a2 = (-8 + sw_idle * 0.5 if side == 0 else 6 + sw_idle * 0.5)
         legs.append((a1, a2))
 
     drop = [145.0 * math.cos(math.radians(a1)) + 145.0 * math.cos(math.radians(a2)) for a1, a2 in legs]
@@ -928,18 +953,28 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
             hip_y += math.sin((q - 0.88) / 0.12 * math.pi) * 24.0
 
     lean = mood_lean + face * (
+        96 if action in ("trip", "fall") else
         58 if run else
-        52 if action == "hide" else
+        52 if action in ("hide", "peek") else
         44 if sneaking else
-        38 if action in ("gather", "firemake", "wash") else
+        38 if action in ("gather", "firemake", "wash", "bow", "wai", "reach") else
         32 if climbing_mt else
-        26 if action in ("dig", "stab", "push", "sew", "knap", "craft") else
-        -22 if action in ("pull", "throw", "throw_spear") else
+        26 if action in ("dig", "stab", "push", "sew", "knap", "craft", "paddle", "row", "wave_torch", "scare_beast", "wipe_sweat") else
+        -22 if action in ("pull", "throw", "throw_spear", "hands_on_hips", "proud_pose", "look_up", "point_up") else
         14 if walking else 0
     )
+    # Speech-driven micro-emphasis & natural weight shift so characters feel alive!
+    speech_bob = -mouth_amt * 7.5 if (mouth_amt > 0.10 and not walking) else 0.0
+    hip_sway = math.sin(t * 1.7) * 6.5 if (not walking and not ground_sit and not seated_anchor) else 0.0
+    if action in ("look_up", "point_up"):
+        head_pitch -= 22.0
+    elif action in ("bow", "wai", "beg", "pray"):
+        head_pitch += 18.0
+    elif mouth_amt > 0.12:
+        head_tilt += face * math.sin(t * 6.5) * 4.5 * mouth_amt
     torso_h = 218.0 if (sneaking or ground_sit) else 250.0
-    jitter = math.sin(t * 48.0) * 3.5 if mood in ("shock", "scared") else 0.0
-    neck = (lean + jitter, hip_y - torso_h + breathe + mood_drop)
+    jitter = math.sin(t * 48.0) * (5.5 if action in ("shiver", "cold") else 3.5) if (mood in ("shock", "scared") or action in ("shiver", "cold")) else 0.0
+    neck = (lean + hip_sway + jitter, hip_y - torso_h + breathe + mood_drop + speech_bob)
 
     if ground_sit:
         # True sitting ON THE GROUND (y = 0): butt rests flat on ground, one leg folded along ground, one knee bent up with foot planted on ground!
@@ -966,32 +1001,115 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
             fx_l, fy_l = pts[-1]
             pen.line([(fx_l, fy_l), (fx_l + face * 46, fy_l)], 28)
 
-    # ---- Arms ----
-    arms = [(-30, -14), (30, 14)]
+    # ---- Arms (organic breathing sway + fluid follow-through elbow lag!) ----
+    idle_sw = math.sin(t * 2.1) * 5.0
+    arms = [(-26 - idle_sw, -10 - idle_sw * 0.6), (28 + idle_sw, 16 + idle_sw * 0.6)]
     lead = 1 if face > 0 else 0
     back = 1 - lead
     sign = 1 if lead else -1
 
     if climbing_tr:
-        arms[0] = (-145 + 24 * math.sin(phase), -168 + 16 * math.sin(phase))
-        arms[1] = (145 + 24 * math.sin(phase + math.pi), 168 + 16 * math.sin(phase + math.pi))
+        arms[0] = (-145 + 24 * math.sin(phase), -168 + 16 * math.sin(phase - 0.35))
+        arms[1] = (145 + 24 * math.sin(phase + math.pi), 168 + 16 * math.sin(phase + math.pi - 0.35))
     elif climbing_mt:
         for i in (0, 1):
             a = face * (45 + 42 * math.sin(phase + (i + 1) * math.pi))
-            arms[i] = (a, a + face * 55)
+            arms[i] = (a, a + face * (52 + 12 * math.sin(phase - 0.4 + i * math.pi)))
     elif walking and action not in ("panic", "carry"):
         amp = 70 if run else (24 if sneaking else 34)
         for i in (0, 1):
             a = -face * amp * math.sin(phase + i * math.pi)
-            arms[i] = (a, a + face * (75 if run else 32))
+            lag = -face * (amp * 0.35) * math.sin(phase - 0.42 + i * math.pi)
+            arms[i] = (a, a + lag + face * (68 if run else 28))
 
-    # Action-specific arm choreography
+    # Action-specific arm choreography (including 22 new natural poses!)
     if action == "talk":
-        arms[lead] = (sign * (50 + 22 * math.sin(t * 5.3)), sign * (128 + 30 * math.sin(t * 6.7)))
+        # Expressive two-hand conversational gesturing synced to speech!
+        emp = 0.65 + 0.55 * mouth_amt
+        arms[lead] = (sign * (52 + 24 * emp * math.sin(t * 5.1)), sign * (122 + 34 * emp * math.sin(t * 5.1 - 0.55)))
+        arms[back] = (sign * (22 + 14 * emp * math.sin(t * 3.7 + 1.1)), sign * (68 + 20 * emp * math.sin(t * 3.7 + 0.5)))
+    elif action in ("hands_on_hips", "proud_pose"):
+        # Confident hands-on-hips elbows akimbo!
+        arms = [(-62, 18), (62, -18)]
+    elif action == "arms_crossed":
+        # Arms folded firmly across chest!
+        arms = [(-38, 72), (38, -72)]
+    elif action in ("hug", "comfort"):
+        # Warm reaching embrace arms!
+        hg = 8 * math.sin(t * 3.2)
+        arms[lead] = (sign * (74 + hg), sign * (108 + hg))
+        arms[back] = (sign * (58 - hg), sign * (96 - hg))
+    elif action in ("shiver", "cold"):
+        # Hugging self tightly while shivering!
+        shv = 10 * math.sin(t * 38.0)
+        arms = [(-34 + shv * 0.4, 88 + shv), (34 - shv * 0.4, -88 - shv)]
+        cold_breath = True
+    elif action == "shrug":
+        # Classic "I don't know" palms-up shoulder shrug!
+        arms = [(-74, -124), (74, 124)]
+    elif action in ("clap", "applaud"):
+        # Rhythmic happy hand clapping in front of chest!
+        cl = abs(math.sin(t * 11.0)) * 28
+        arms[lead] = (sign * (46 + cl * 0.4), sign * (112 - cl))
+        arms[back] = (sign * (42 + cl * 0.4), sign * (106 - cl))
+    elif action in ("bow", "wai", "beg", "pray"):
+        # Respectful Thai wai / palms pressed together at chest/chin!
+        arms[lead] = (sign * 44, sign * 136)
+        arms[back] = (sign * 36, sign * 130)
+    elif action in ("trip", "fall"):
+        # Flailing arms forward while tumbling!
+        fl = 24 * math.sin(t * 18.0)
+        arms[lead] = (sign * (118 + fl), sign * (132 + fl))
+        arms[back] = (sign * (86 - fl), sign * (104 - fl))
+    elif action in ("paddle", "row"):
+        # Vigorous rowing / paddling strokes!
+        st = 36 * math.sin(t * 6.8)
+        arms[lead] = (sign * (62 + st), sign * (96 + st * 0.7))
+        arms[back] = (sign * (48 + st * 0.8), sign * (82 + st * 0.5))
+    elif action in ("wave_torch", "scare_beast"):
+        # Wide dramatic circular torch-waving to scare predators!
+        wt = 44 * math.sin(t * 9.5)
+        arms[lead] = (sign * (112 + wt), sign * (148 + wt * 0.8))
+        arms[back] = (-sign * 48, -sign * 84)
+    elif action in ("lift", "carry_child"):
+        # Cradling / lifting arms in front of chest!
+        arms[lead] = (sign * 66, sign * 112)
+        arms[back] = (sign * 54, sign * 102)
+    elif action == "reach":
+        # Extending both hands out to pull someone up!
+        rc = 10 * math.sin(t * 4.5)
+        arms[lead] = (sign * (98 + rc), sign * (106 + rc))
+        arms[back] = (sign * (82 + rc), sign * (92 + rc))
+    elif action == "wipe_sweat":
+        # Wiping brow with lead hand, back hand resting on knee/hip!
+        ws = 16 * math.sin(t * 6.5)
+        arms[lead] = (sign * 78, sign * (164 + ws))
+        arms[back] = (-sign * 42, sign * 16)
+    elif action == "rub_eyes":
+        # Sleepy morning eye-rubbing!
+        rb = 12 * math.sin(t * 7.5)
+        arms[lead] = (sign * 56, sign * (158 + rb))
+        arms[back] = (sign * 44, sign * (150 - rb))
+    elif action in ("tiptoe", "peek"):
+        arms[lead] = (sign * 48, sign * 124)
+        arms[back] = (-sign * 34, -sign * 68)
+    elif action in ("present", "show_off"):
+        # Proudly holding up catch / presenting with open arms!
+        pr_b = 10 * math.sin(t * 4.5)
+        arms[lead] = (sign * (108 + pr_b), sign * (146 + pr_b))
+        arms[back] = (-sign * 54, -sign * 92)
+    elif action == "whisper":
+        arms[lead] = (sign * 52, sign * 144)
+        arms[back] = (-sign * 22, -sign * 10)
+    elif action in ("point_up", "look_up"):
+        arms[lead] = (sign * 136, sign * 158)
+        arms[back] = (-sign * 32, -sign * 18)
     elif action == "point":
         arms[lead] = (sign * 92, sign * (95 + 4 * math.sin(t * 4)))
+        arms[back] = (-sign * 42, sign * 12)
     elif action == "wave":
-        arms[lead] = (sign * 114, sign * (154 + 32 * math.sin(t * 10)))
+        arms[lead] = (sign * 116, sign * (156 + 32 * math.sin(t * 10 - 0.3)))
+        arms[back] = (-sign * 36, -sign * 16)
     elif action in ("cheer", "jump"):
         w = 15 * math.sin(t * 11)
         arms = [(-115 - w, -158 - w), (115 + w, 158 + w)]

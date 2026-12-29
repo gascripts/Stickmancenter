@@ -393,7 +393,9 @@ def _detect_action_mood_hold(t, n):
         action, hold = "eat", ("fish" if "ปลา" in t else "berries" if "ผลไม้" in t or "เบอร์รี่" in t else "meat")
     elif any(w in t_no_yang for w in ("ปิ้ง", "ย่าง", "ทอด")):
         action, hold = "grill", ("fish" if "ปลา" in t else "meat")
-    elif "ตื่นนอน" in t or "ขยี้ตาตื่น" in t or "ตื่น" in t or "บิดขี้เกียจ" in t:
+    elif "ขยี้ตาตื่น" in t or "ขยี้ตา" in t:
+        action = "rub_eyes"
+    elif "ตื่นนอน" in t or "ตื่น" in t or "บิดขี้เกียจ" in t:
         action = "stretch" if "บิดขี้เกียจ" in t else "wake_up"
     elif any(w in t for w in ("นอน", "หลับ", "กรน", "ฝัน")):
         action = "sleep"
@@ -452,7 +454,37 @@ def _detect_action_mood_hold(t, n):
     elif "ฉมวก" in t or "แทงปลา" in t:
         action, hold = "fish_catch", "harpoon"
     elif any(w in t for w in ("สะดุด", "ล้มหน้าทิ่ม", "หล่นตุ๊บ", "ตกต้นไม้", "ชนพุ่มไม้")):
-        action, mood, fx = "ko", "shock", ["comic_impact"]
+        action, mood, fx = "trip", "shock", ["comic_impact"]
+    elif any(w in t for w in ("โบกคบเพลิง", "แกว่งไฟ", "ไล่สัตว์ร้าย", "โบกไปมา")):
+        action, hold, mood = "wave_torch", "torch", "determined"
+    elif any(w in t for w in ("ไม้พาย", "พายแพ", "จ้วงพาย", "คัดท้าย")):
+        action, hold = "paddle", "stick"
+    elif any(w in t for w in ("กอดอก",)):
+        action, mood = "arms_crossed", "determined"
+    elif any(w in t for w in ("เท้าสะเอว", "มั่นใจเกินร้อย")):
+        action, mood = "hands_on_hips", "proud"
+    elif any(w in t for w in ("กอดกัน", "กอดแม่", "กอดคอ", "โอบ")):
+        action = "hug"
+    elif any(w in t for w in ("หนาวสั่น", "ตัวสั่น", "ฟันกระทบ")):
+        action, mood = "shiver", "scared"
+    elif any(w in t for w in ("ยักไหล่",)):
+        action, mood = "shrug", "confused"
+    elif any(w in t for w in ("ปรบมือ", "ตบมือ")):
+        action, mood = "clap", "happy"
+    elif any(w in t for w in ("ไหว้", "ขอบคุณ", "ขอร้อง")):
+        action, mood = "wai", "smile"
+    elif any(w in t for w in ("ยื่นมือดึง", "ประคอง", "ส่งมือดึง")):
+        action = "reach"
+    elif any(w in t for w in ("อุ้ม",)):
+        action = "carry_child"
+    elif any(w in t for w in ("ปาดเหงื่อ", "หอบหายใจ", "เหนื่อยแทบขาดใจ")):
+        action, mood = "wipe_sweat", "tired"
+    elif any(w in t for w in ("ชูปลาอวด", "อวด", "ภาคภูมิใจ")):
+        action, mood = "present", "proud"
+    elif any(w in t for w in ("กระซิบ",)):
+        action = "whisper"
+    elif any(w in t for w in ("แหงนมอง", "มองขึ้น", "ชี้ขึ้น", "ดูบนฟ้า")):
+        action = "point_up"
     elif "กระบอง" in t or "ทุบ" in t:
         action, hold = "swing_club", "club"
     elif "คบเพลิง" in t:
@@ -670,7 +702,10 @@ def _shot(n, role, t, director):
             extra_props.append({"kind": "campfire", "x": round(mid_slot + 0.16, 3)})
 
     # Group-shared actions where EVERYONE in the family does the activity together (1:1 with "ทุกคน/ด้วยกัน/ล้อมวง"!)
-    GROUP_SHARED = ("eat", "drink", "dance", "drum", "cheer", "wave", "warm_hands", "sit", "panic", "crouch", "walk", "run", "climb_mountain", "wake_up", "stretch", "sleep")
+    GROUP_SHARED = (
+        "eat", "drink", "dance", "drum", "cheer", "wave", "warm_hands", "sit", "panic", "crouch",
+        "walk", "run", "climb_mountain", "wake_up", "stretch", "sleep", "rub_eyes", "hug", "shiver", "clap", "wai", "wave_torch",
+    )
 
     if vehicle:
         stage = [_actor_entry(who, "drive", left_slot, mood if mood != "flat" else "happy", to_x=human_right, vehicle=vehicle)]
