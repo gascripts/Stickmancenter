@@ -62,16 +62,15 @@ PLACES = {
     # ==================== 11 DISTINCT FOREST SCENES (ฉากป่า 11 แบบไม่ซ้ำกัน!) ====================
     "forest": {
         "family": "forest",
-        "prompt": "sunlit prehistoric forest dirt trail, layered green tree canopy behind horizon, bushes and fallen log in midground, open dirt path" + NOBODY,
+        "prompt": "sunlit prehistoric forest dirt trail, layered green tree canopy behind horizon, wild bushes and ferns along the edges, wide clear dirt path" + NOBODY,
         "ground_y": 0.84,
         "walk_x": [0.14, 0.86],
         "indoor": False,
         "motion": _FOREST_MOTION,
-        "obstacles": [{"x": 0.50, "y": 0.79, "rx": 0.115, "ry": 0.050, "kind": "log"}],
+        "obstacles": [],
         "props": [
-            {"kind": "bush", "x": 0.24, "y": 0.71, "height": 0.16},
-            {"kind": "log", "x": 0.50, "y": 0.79, "height": 0.20},
-            {"kind": "bush", "x": 0.76, "y": 0.71, "height": 0.16},
+            {"kind": "bush", "x": 0.18, "y": 0.72, "height": 0.16},
+            {"kind": "fern", "x": 0.82, "y": 0.73, "height": 0.17},
         ],
         "cg_fx": ["butterflies"],
     },

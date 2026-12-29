@@ -215,21 +215,15 @@ CHILD_IDS = ("son", "daughter", "boy", "girl", "baby")
 CUSTOM_ACTION_KEYWORDS = []
 CUSTOM_HOLD_KEYWORDS = []
 
+# Safe neutral sub-scenes for automatic rotation (NEVER injects unmentioned specialty props like
+# fallen logs, campfires, giant mushrooms, bamboo, crystals, or totem plazas unless the script mentions them!)
 FAMILY_ROTATION = {
-    "forest": [
-        "forest", "forest_clearing", "forest_deep", "forest_stream",
-        "hollow_log_woods", "bamboo_grove", "giant_mushroom_woods",
-        "vine_bridge_jungle", "jungle_canopy", "tree_branch_camp",
-    ],
-    "cave": [
-        "cave_in", "cave_kitchen_hearth", "cave_sleeping_chamber", "cave_painting_wall",
-        "cave_storage_vault", "cave_lookout_ledge", "cave_mouth", "cave_deep",
-        "cave_crystal_grotto", "cave_underground_pool", "cave_waterfall_cavern",
-    ],
-    "village": ["camp_fire", "village_huts", "craft_yard", "food_storage_camp", "totem_plaza"],
-    "water": ["river", "river_stepping_stones", "waterfall", "hot_spring_oasis", "lake", "swamp", "beach_coast"],
-    "plain": ["plain", "travel_valley_road", "mammoth_steppe", "rocky_canyon", "flower_meadow"],
-    "mountain": ["mountain_trail", "mountain_waterfall_cliff", "cliff_peak", "sunset_ridge"],
+    "forest": ["forest", "forest_clearing", "forest_deep"],
+    "cave": ["cave_in", "cave_lookout_ledge", "cave_mouth"],
+    "village": ["village_huts", "new_village"],
+    "water": ["river", "lake"],
+    "plain": ["plain", "travel_valley_road", "flower_meadow"],
+    "mountain": ["mountain_trail", "cliff_peak", "sunset_ridge"],
     "volcano": ["volcano", "lava_cracks"],
     "winter": ["snow_tundra", "ice_glacier"],
     "night": ["night_sky", "night_forest"],
@@ -319,12 +313,12 @@ class _SceneDirector:
                         chosen = self._next_in_family(fam)
                     break
 
-        # 3. Stay in the CURRENT biome family for narration continuity, rotating to a fresh angle/room
-        #    every 2 beats in rich multi-room families (cave, forest, village, water, plain) so scenes NEVER feel repetitive!
+        # 3. Stay in the CURRENT scene for strict 1:1 continuity!
+        #    Only switch to another neutral angle of the SAME family when the script signals travel or stays 4+ beats.
         if chosen is None and self.last_place is not None:
             if travel_cue and self.cur_family in FAMILY_ROTATION:
                 chosen = self._next_in_family(self.cur_family)
-            elif self.cur_family in ("cave", "forest", "village", "water", "plain", "mountain") and self.streak >= 2:
+            elif self.cur_family in ("forest", "plain", "mountain") and self.streak >= 4:
                 chosen = self._next_in_family(self.cur_family)
             else:
                 chosen = self.last_place

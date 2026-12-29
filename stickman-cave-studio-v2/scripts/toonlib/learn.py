@@ -559,12 +559,20 @@ def sync_push(message="", repo_url=None):
         c = subprocess.run(git_cmd + ["commit", "-m", commit_msg], capture_output=True, text=True)
         if c.returncode != 0:
             return False, (c.stderr or c.stdout).strip()
-        p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)
+        push_cmd = ["git", "-C", cache, "push"]
+        gh_tok = os.environ.get("STICKMAN_GH_TOKEN", "").strip()
+        if gh_tok and url.startswith("https://"):
+            auth_url = url.replace("https://", f"https://{gh_tok}@", 1)
+            push_cmd = ["git", "-C", cache, "push", auth_url, "HEAD:main"]
+        p = subprocess.run(push_cmd, capture_output=True, text=True, timeout=20)
         if p.returncode == 0:
             return True, f"อัปโหลดของใหม่ขึ้นคลังกลาง {url} เรียบร้อยแล้ว (JSON merge ปลอดภัย 0 conflict)!"
         # If another user pushed 1 second earlier, reset our local commit and retry clean JSON merge once!
         subprocess.run(["git", "-C", cache, "reset", "--hard", "HEAD~1"], capture_output=True, text=True)
-    return False, f"push ไม่ผ่าน (ตรวจสิทธิ์ GitHub หรือการเชื่อมต่อ): {(p.stderr or p.stdout).strip()}"
+    # Cloud/unauthenticated fallback: export a clean contribution pack so the user can upload it to GitHub in 1 click!
+    contrib_zip = os.path.join(os.path.abspath(os.getcwd()), "learned_contribution.zip")
+    export_offline_zip(contrib_zip)
+    return False, f"push ไม่ผ่าน (เครื่อง/Sandbox นี้ยังไม่มีสิทธิ์ GitHub — ตั้งค่า STICKMAN_GH_TOKEN หรืออัปโหลดไฟล์ {contrib_zip}): {(p.stderr or p.stdout).strip()}"
 
 
 def sync_log(limit=15, repo_url=None):
