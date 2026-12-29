@@ -621,24 +621,32 @@ def _draw_horizontal_pose(pen, rig, action, face, mood, mouth_amt, hold, t, phas
 
     if action in ("sleep", "lie_down"):
         sleeping = (action == "sleep")
-        br = math.sin(t * 2.0) * 10
-        # Legs sticking out horizontally at foot end
-        pen.line([(s * 85, -62), (s * 245, -62), (s * 245, -108)], 26)
-        pen.line([(s * 85, -30), (s * 255, -30), (s * 255, -76)], 28)
-        # Head resting at head end
-        hx, hyc = -s * 175, -118 + br * 0.25
+        br = math.sin(t * 2.0) * 10.0
+        # Soft prehistoric fur/straw pillow under the head!
+        pen.oval(-s * 188, -44, 112, 42, (226, 198, 134), 9)
+        pen.oval(-s * 188, -50, 92, 24, (242, 222, 166), 0)
+        # Relaxed feet peeking slightly out the foot end of the blanket
+        pen.line([(s * 165, -48), (s * 222, -46), (s * 226, -86)], 24)
+        pen.line([(s * 155, -24), (s * 212, -22), (s * 218, -56)], 24)
+        # Cozy rounded fur blanket starting cleanly at the SHOULDER (never covering the face!)
+        blanket_col = (164, 102, 52) if sleeping else hide
+        trim_col = (224, 184, 128)
+        b_pts = [
+            (-s * 72, -14), (-s * 64, -124 + br * 0.6), (s * 12, -158 + br),
+            (s * 108, -144 + br * 0.8), (s * 182, -96 + br * 0.3), (s * 192, -14),
+        ]
+        pen.poly(b_pts, blanket_col, 10)
+        # Soft folded fur trim at shoulder edge of blanket
+        pen.line([(-s * 68, -24), (-s * 60, -120 + br * 0.6)], 24, trim_col)
+        pen.line([(-s * 68, -24), (-s * 60, -120 + br * 0.6)], 8, INK)
+        for sx_p, sy_p in ((18, -96), (76, -82), (124, -64), (48, -48), (-16, -54)):
+            pen.oval(s * sx_p, sy_p + br * 0.5, 13, 9, (64, 38, 20), 0)
+        # Head resting peacefully on the pillow (completely visible!)
+        hx, hyc = -s * 176, -138 + br * 0.2
         _draw_head_and_face(pen, rig, hx, hyc, s, "flat" if sleeping else mood, mouth_amt, t, phase,
-                            head_turn if head_turn is not None else s * 0.35, 0.0, -s * 24, sleeping=sleeping, cold_breath=cold_breath)
-        # Cozy spotted brown fur blanket draped over sleeping body (like Image 3 & Image 5!)
-        bx0, bx1 = -s * 175, s * 145
-        lx, rx = min(bx0, bx1), max(bx0, bx1)
-        blanket_col = (158, 98, 48) if sleeping else hide
-        pen.poly([
-            (lx - 15, -16), (lx + 20, -145 + br), ((lx + rx) / 2, -162 + br),
-            (rx - 15, -120 + br * 0.5), (rx + 12, -16),
-        ], blanket_col, 10)
-        for sx_p, sy_p in ((-65, -82), (-10, -102), (45, -74), (15, -46), (-50, -44)):
-            pen.oval((lx + rx) / 2 + sx_p, sy_p + br * 0.5, 13, 9, (64, 38, 20), 0)
+                            head_turn if head_turn is not None else s * 0.25, 0.0, -s * 16, sleeping=sleeping, cold_breath=cold_breath)
+        # Cozy arm tucked near cheek / resting on blanket edge
+        pen.line([(-s * 66, -78 + br * 0.4), (-s * 102, -42), (-s * 134, -66)], 24)
         return
 
     if action == "crawl":

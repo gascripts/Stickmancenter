@@ -783,7 +783,7 @@ def _shot(n, role, t, director):
             gx = left_slot + gi * 0.14
             g_to = min(human_right, gx + span)
             stage.append(_actor_entry(gid, act_override, gx, mood, hold=(hold if gi == 0 else ("stick" if act_override == "climb_mountain" else None)), to_x=g_to))
-    elif act_override in ("sleep", "swim", "climb_tree", "crawl"):
+    elif act_override in ("swim", "climb_tree", "crawl"):
         stage = [_actor_entry(who, act_override, mid_slot if not has_big_beast else left_slot + 0.08, mood)]
     elif act_override:
         cast_ids = [who] + mentioned

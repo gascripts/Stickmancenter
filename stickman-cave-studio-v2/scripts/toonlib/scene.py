@@ -494,7 +494,7 @@ class Scene:
             elif action in ("sleep", "lie_down") and "x" not in act:
                 beds = [pr for pr in self.props if pr["kind"] in ("straw_bed", "fur_bed")]
                 if beds:
-                    raw_x = raw_to_x = beds[0]["x"]
+                    raw_x = raw_to_x = beds[idx % len(beds)]["x"]
             elif action == "climb_tree":
                 trees = [pr for pr in self.props if pr["kind"] == "tree_climbable"]
                 if trees:
