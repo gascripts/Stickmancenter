@@ -281,6 +281,19 @@ def _copy_asset(src_path, root, subfolder, asset_id):
     return rel
 
 
+def _current_user():
+    """Identify the creator cleanly: STICKMAN_USER env -> git config user.name -> OS username -> StickmanHub."""
+    if os.environ.get("STICKMAN_USER"):
+        return os.environ["STICKMAN_USER"].strip()
+    try:
+        r = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True, timeout=3)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return os.environ.get("USERNAME") or os.environ.get("USER") or "StickmanHub"
+
+
 def _unique_id(section_dict, raw_id, allow_overwrite=False):
     """Never overwrite another user's learned asset: auto-version to <id>_v2, <id>_v3 if already taken!"""
     if allow_overwrite or raw_id not in section_dict:
@@ -302,6 +315,7 @@ def learn_place(pid, prompt, keywords=(), ground_y=0.84, family="forest", indoor
         "family": family,
         "indoor": bool(indoor),
         "default": is_default,
+        "created_by": _current_user(),
         "created_at": int(time.time()),
     }
     if image_path and os.path.isfile(image_path):
@@ -324,6 +338,7 @@ def learn_item(iid, image_path, keywords=(), scale=1.0, target_root=None):
         "keywords": [k.strip() for k in keywords if k.strip()],
         "scale": float(scale),
         "default": is_default,
+        "created_by": _current_user(),
         "created_at": int(time.time()),
     }
     _save_json(path, data)
@@ -343,6 +358,7 @@ def learn_animal(aid, image_path, keywords=(), height=0.46, width_ratio=1.15, fl
         "width_ratio": float(width_ratio),
         "flyer": bool(flyer),
         "default": is_default,
+        "created_by": _current_user(),
         "created_at": int(time.time()),
     }
     if mount_seat_h is not None:
@@ -366,6 +382,7 @@ def learn_prop(pid, image_path, keywords=(), height=0.30, rx=0.075, ry=0.045, pa
         "ry": float(ry),
         "passable": bool(passable),
         "default": is_default,
+        "created_by": _current_user(),
         "created_at": int(time.time()),
     }
     if vehicle_seat_h is not None:
@@ -384,6 +401,7 @@ def learn_character(cid, aliases=(), preset="man", hide=None, hair=None, headban
         "preset": preset,
         "aliases": [a.strip() for a in aliases if a.strip()],
         "default": is_default,
+        "created_by": _current_user(),
         "created_at": int(time.time()),
     }
     if hide:
@@ -516,10 +534,15 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
         st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
         if not st.stdout.strip():
             return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
-        c = subprocess.run(
-            ["git", "-C", cache, "-c", "user.name=StickmanHub", "-c", "user.email=hub@stickmancenter.local", "commit", "-m", message],
-            capture_output=True, text=True,
-        )
+        # Use the user's real Git identity if configured; only fall back to StickmanHub on unconfigured machines!
+        has_name = subprocess.run(["git", "-C", cache, "config", "user.name"], capture_output=True, text=True).stdout.strip()
+        has_email = subprocess.run(["git", "-C", cache, "config", "user.email"], capture_output=True, text=True).stdout.strip()
+        git_cmd = ["git", "-C", cache]
+        if not has_name:
+            git_cmd += ["-c", f"user.name={_current_user()}"]
+        if not has_email:
+            git_cmd += ["-c", "user.email=hub@stickmancenter.local"]
+        c = subprocess.run(git_cmd + ["commit", "-m", message], capture_output=True, text=True)
         if c.returncode != 0:
             return False, (c.stderr or c.stdout).strip()
         p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True, timeout=20)
@@ -528,6 +551,34 @@ def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
         # If another user pushed 1 second earlier, reset our local commit and retry clean JSON merge once!
         subprocess.run(["git", "-C", cache, "reset", "--hard", "HEAD~1"], capture_output=True, text=True)
     return False, f"push ไม่ผ่าน (ตรวจสิทธิ์ GitHub หรือการเชื่อมต่อ): {(p.stderr or p.stdout).strip()}"
+
+
+def sync_log(limit=15, repo_url=None):
+    """Show recent GitHub Hub commits (who updated what & when) + learned asset creator list."""
+    cache = _shared_dir()
+    if not os.path.isdir(os.path.join(cache, ".git")):
+        ok, info = sync_pull(repo_url)
+        if not ok:
+            return False, info
+    else:
+        subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, text=True, timeout=12)
+    r = subprocess.run(
+        ["git", "-C", cache, "log", f"-n{int(limit)}", "--date=short", "--pretty=format:%h | %ad | %an | %s"],
+        capture_output=True, text=True,
+    )
+    lines = ["=== STICKMANCENTER RECENT UPDATES (commit | date | user | message) ==="]
+    lines.append(r.stdout.strip() or "(ยังไม่มีประวัติ commit)")
+    lib = load_merged()
+    owned = []
+    for sec in ("places", "items", "animals", "props", "characters"):
+        for k, v in lib.get(sec, {}).items():
+            who = v.get("created_by", "unknown")
+            kws = ",".join(v.get("keywords", v.get("aliases", []))[:2])
+            owned.append(f"  [{sec}] {k} ({kws}) — by {who}")
+    if owned:
+        lines.append("=== LEARNED ASSETS BY CREATOR ===")
+        lines.extend(owned)
+    return True, "\n".join(lines)
 
 
 def export_offline_zip(out_zip):

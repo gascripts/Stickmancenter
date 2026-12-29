@@ -306,6 +306,8 @@ def main():
         sub = (a.storyboard or "upgrade").lower()
         if sub == "push":
             ok, msg = learn.sync_push(a.message, a.repo or None)
+        elif sub == "log":
+            ok, msg = learn.sync_log(a.count or 15, a.repo or None)
         elif sub == "export":
             out_z = a.out if a.out.endswith(".zip") else os.path.join(a.out, "stickman-cave-studio-v2_offline.zip")
             ok, msg = learn.export_offline_zip(out_z)
