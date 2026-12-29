@@ -320,21 +320,52 @@ def learn_keyword(action, words, hold=None, target_root=None):
     return path
 
 
-def sync_pull(repo_url=None):
-    """Pull shared community assets & custom_library.json from Stickmancenter GitHub Hub."""
+def sync_pull(repo_url=None, timeout=15):
+    """Pull shared community assets & latest engine from Stickmancenter GitHub Hub."""
     url = repo_url or _center_repo()
     cache = _shared_dir()
-    if os.path.isdir(os.path.join(cache, ".git")):
-        r = subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, text=True)
-        if r.returncode != 0:
-            return False, (r.stderr or r.stdout).strip()
-    else:
-        os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
-        r = subprocess.run(["git", "clone", "--depth", "1", url, cache], capture_output=True, text=True)
-        if r.returncode != 0:
-            return False, (r.stderr or r.stdout).strip()
+    try:
+        if os.path.isdir(os.path.join(cache, ".git")):
+            r = subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, text=True, timeout=timeout)
+            if r.returncode != 0:
+                return False, (r.stderr or r.stdout).strip()
+        else:
+            os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
+            r = subprocess.run(["git", "clone", "--depth", "1", url, cache], capture_output=True, text=True, timeout=timeout)
+            if r.returncode != 0:
+                return False, (r.stderr or r.stdout).strip()
+    except Exception as e:
+        return False, str(e)
+    try:
+        with open(os.path.join(cache, ".last_sync"), "w", encoding="utf-8") as f:
+            import time as _t
+            f.write(str(_t.time()))
+    except OSError:
+        pass
     lib = apply_all()
     return True, f"ซิงก์จาก {url} สำเร็จ (places={len(lib['places'])}, animals={len(lib['animals'])}, props={len(lib['props'])}, chars={len(lib['characters'])})"
+
+
+def sync_upgrade(repo_url=None):
+    """Pull latest Stickmancenter hub AND upgrade local skill scripts in-place if writable."""
+    ok, msg = sync_pull(repo_url)
+    if not ok:
+        return False, msg
+    cache_skill = os.path.join(_shared_dir(), "stickman-cave-studio-v2")
+    if not os.path.isdir(cache_skill):
+        return True, msg
+    copied = 0
+    if _writable_root() == SKILL_ROOT and os.path.abspath(cache_skill) != SKILL_ROOT:
+        for rel_sub in ("SKILL.md", "scripts", "references"):
+            src = os.path.join(cache_skill, rel_sub)
+            dst = os.path.join(SKILL_ROOT, rel_sub)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst, dirs_exist_ok=True)
+                copied += 1
+            elif os.path.isfile(src):
+                shutil.copy2(src, dst)
+                copied += 1
+    return True, f"{msg} | อัปเดตเอ็นจินล่าสุดเรียบร้อย (synced_modules={copied}, active_hub={cache_skill})"
 
 
 def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):

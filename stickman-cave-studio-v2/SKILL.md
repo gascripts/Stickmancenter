@@ -95,10 +95,10 @@ Every background set and every painted insert must have rich environmental `moti
 
 ## Workflow (Dual-Mode + Self-Learning + Central Hub `Stickmancenter`)
 
-### 0. Sync Central Shared Hub (ดึงคลังกลางก่อนเริ่มงาน)
-Pull the latest community-learned places, animals, props, characters, and Thai keywords from the Central Hub (`https://github.com/gascripts/Stickmancenter.git`):
+### 0. Auto-Update & Sync Central Shared Hub (อัปเดตเอ็นจิน + คลังกลางอัตโนมัติ)
+Pull the latest engine code, poses, biomes, and community-learned assets from the Central Hub (`https://github.com/gascripts/Stickmancenter.git`) automatically (also happens transparently on any `toon.py` call!):
 ```bash
-python3 <skill_dir>/scripts/toon.py sync pull
+python3 <skill_dir>/scripts/toon.py sync upgrade
 ```
 
 ### 1. Dual-Mode Script Input (`script.txt`)

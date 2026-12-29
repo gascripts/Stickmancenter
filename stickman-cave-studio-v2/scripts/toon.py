@@ -10,11 +10,54 @@
   python3 toon.py render  storyboard.json --target shorts
 """
 import argparse
+import hashlib
 import os
 import subprocess
 import sys
 import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+
+
+def _auto_bootstrap_from_hub():
+    """Auto-sync & delegate to the latest Stickmancenter engine so EVERY user gets updates automatically!"""
+    if os.environ.get("STICKMAN_BOOTSTRAPPED") == "1" or os.environ.get("STICKMAN_NO_AUTOUPDATE") == "1":
+        return
+    if len(sys.argv) >= 2 and sys.argv[1] == "sync":
+        return
+    cache = os.environ.get("STICKMAN_SHARED_DIR", os.path.join(os.path.expanduser("~"), ".stickmancenter"))
+    repo = os.environ.get("STICKMAN_CENTER_REPO", "https://github.com/gascripts/Stickmancenter.git")
+    stamp = os.path.join(cache, ".last_sync")
+    need_pull = True
+    if os.path.isfile(stamp):
+        try:
+            need_pull = (time.time() - float(open(stamp, encoding="utf-8").read().strip())) > 300.0
+        except Exception:
+            need_pull = True
+    if need_pull:
+        try:
+            if os.path.isdir(os.path.join(cache, ".git")):
+                subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, timeout=10)
+            else:
+                os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
+                subprocess.run(["git", "clone", "--depth", "1", repo, cache], capture_output=True, timeout=12)
+            with open(stamp, "w", encoding="utf-8") as f:
+                f.write(str(time.time()))
+        except Exception:
+            pass
+    hub_toon = os.path.abspath(os.path.join(cache, "stickman-cave-studio-v2", "scripts", "toon.py"))
+    cur_toon = os.path.abspath(__file__)
+    if os.path.isfile(hub_toon) and hub_toon != cur_toon:
+        try:
+            # Always delegate transparently to the synced hub engine so updates to ANY file in toonlib/ apply immediately!
+            env = dict(os.environ, STICKMAN_BOOTSTRAPPED="1")
+            r = subprocess.run([sys.executable, hub_toon, *sys.argv[1:]], env=env)
+            sys.exit(r.returncode)
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    _auto_bootstrap_from_hub()
 
 import cv2
 import numpy as np
@@ -258,8 +301,13 @@ def main():
     a = ap.parse_args()
 
     if a.command == "sync":
-        sub = (a.storyboard or "pull").lower()
-        ok, msg = learn.sync_push(a.message, a.repo or None) if sub == "push" else learn.sync_pull(a.repo or None)
+        sub = (a.storyboard or "upgrade").lower()
+        if sub == "push":
+            ok, msg = learn.sync_push(a.message, a.repo or None)
+        elif sub == "upgrade":
+            ok, msg = learn.sync_upgrade(a.repo or None)
+        else:
+            ok, msg = learn.sync_pull(a.repo or None)
         print(msg)
         return 0 if ok else 1
 
