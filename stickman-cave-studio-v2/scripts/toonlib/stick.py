@@ -31,7 +31,7 @@ ACTIONS = (
     # 22 Expressive Natural Everyday & Cinematic Story Poses
     "hands_on_hips", "proud_pose", "arms_crossed", "hug", "comfort", "shiver", "cold",
     "shrug", "clap", "applaud", "bow", "wai", "trip", "fall",
-    "paddle", "row", "wave_torch", "scare_beast", "lift", "carry_child",
+    "paddle", "row", "wave_torch", "scare_beast", "lift", "carry_child", "carry_person", "piggyback",
     "reach", "wipe_sweat", "rub_eyes", "tiptoe", "peek", "present", "show_off",
     "whisper", "beg", "pray", "point_up", "look_up",
 )
@@ -827,7 +827,7 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
     climbing_mt = action == "climb_mountain" and moving
     climbing_tr = action == "climb_tree"
     # Ground-seated actions: character's BUTT sits directly ON the ground (y = 0), NEVER floating on an invisible chair!
-    ground_sit = action in ("sit", "eat", "warm_hands", "fish", "firemake", "sew", "knap", "craft") and not moving
+    ground_sit = action in ("sit", "eat", "cook", "grill", "stir_pot", "warm_hands", "fish", "firemake", "sew", "knap", "craft") and not moving
     seated_anchor = action in ("ride", "drive", "play_toy", "swing_play", "seesaw_play", "slide_play")
     # ZERO WALK-IN-PLACE: walking leg cycle ONLY runs when the character is ACTUALLY translating (`moving=True`)!
     walking = (bool(moving) and not seated_anchor and not ground_sit) or (climbing_tr and moving)
@@ -959,7 +959,7 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
         44 if sneaking else
         38 if action in ("gather", "firemake", "wash", "bow", "wai", "reach") else
         32 if climbing_mt else
-        26 if action in ("dig", "stab", "push", "sew", "knap", "craft", "paddle", "row", "wave_torch", "scare_beast", "wipe_sweat") else
+        26 if action in ("dig", "stab", "push", "sew", "knap", "craft", "paddle", "row", "wave_torch", "scare_beast", "wipe_sweat", "carry_person", "piggyback") else
         -22 if action in ("pull", "throw", "throw_spear", "hands_on_hips", "proud_pose", "look_up", "point_up") else
         14 if walking else 0
     )
@@ -1075,6 +1075,9 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
         # Cradling / lifting arms in front of chest!
         arms[lead] = (sign * 66, sign * 112)
         arms[back] = (sign * 54, sign * 102)
+    elif action in ("carry_person", "piggyback"):
+        # Reaching back to support the person riding piggyback!
+        arms = [(-sign * 34, -sign * 72), (-sign * 26, -sign * 64)]
     elif action == "reach":
         # Extending both hands out to pull someone up!
         rc = 10 * math.sin(t * 4.5)
@@ -1352,6 +1355,28 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
     elif action == "carry":
         pen.line(hands[lead], 27)
         _prop(pen, hold or "log", (hx, hyc - 188), sign, t)
+    elif action in ("carry_child", "lift"):
+        # Draw a cute mini prehistoric child cradled right in the carrier's arms!
+        bx_c, by_c = prop_hand[0] - sign * 18, prop_hand[1] - 10
+        pen.poly([(bx_c - sign * 58, by_c + 24), (bx_c + sign * 36, by_c + 12),
+                  (bx_c + sign * 28, by_c + 64), (bx_c - sign * 52, by_c + 66)], (232, 146, 128), 8)
+        pen.oval(bx_c + sign * 26, by_c - 18, 64, 64, SKIN, 9)
+        pen.poly([(bx_c + sign * 14, by_c - 78), (bx_c + sign * 30, by_c - 114), (bx_c + sign * 44, by_c - 76)], (52, 32, 20), 6)
+        pen.arc(bx_c + sign * 10, by_c - 22, 12, 10, 195, 345, 7)
+        pen.arc(bx_c + sign * 46, by_c - 22, 12, 10, 195, 345, 7)
+        pen.arc(bx_c + sign * 28, by_c + 2, 18, 12, 15, 165, 7)
+        pen.line(hands[lead], 27)
+    elif action in ("carry_person", "piggyback"):
+        # Draw a companion piggybacking on the carrier's back!
+        px_b, py_b = neck[0] - sign * 88, neck[1] + 24
+        pen.poly([(px_b - 48, py_b + 20), (px_b + 48, py_b + 20), (px_b + 62, py_b + 148), (px_b - 58, py_b + 148)], (152, 118, 86), 9)
+        pen.oval(px_b - sign * 6, py_b - 58, 96, 96, SKIN, 10)
+        pen.line([(px_b + sign * 36, py_b + 42), (neck[0] + sign * 12, neck[1] + 54)], 22)
+        pen.line([(px_b + sign * 16, py_b + 140), (neck[0] + sign * 38, hip_y - 24)], 24)
+        pen.oval(px_b + sign * 18, py_b - 64, 10, 10, INK, 0)
+        pen.oval(px_b + sign * 52, py_b - 64, 10, 10, INK, 0)
+        pen.arc(px_b + sign * 34, py_b - 34, 22, 14, 15, 165, 8)
+        pen.line(hands[lead], 27)
     elif action in ("knap", "craft"):
         _prop(pen, "flint", hands[back][-1], sign, t)
         _prop(pen, hold or "hammer", prop_hand, sign, t)

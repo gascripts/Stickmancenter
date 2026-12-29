@@ -141,9 +141,15 @@ EXACT_PLACE_KEYWORDS = (
     (("ทะเลสาบ",), "lake"),
     (("หนองน้ำ", "บึง"), "swamp"),
     (("ทะเล", "ชายหาด", "คลื่น"), "beach_coast"),
-    (("สระในถ้ำ", "น้ำใต้ดิน"), "cave_underground_pool"),
+    (("สระในถ้ำ", "น้ำใต้ดิน", "สระน้ำมรกต"), "cave_underground_pool"),
+    (("น้ำตกในถ้ำ", "ถ้ำน้ำตก"), "cave_waterfall_cavern"),
+    (("ถ้ำคริสตัล", "ผลึกคริสตัล", "คริสตัล"), "cave_crystal_grotto"),
+    (("ห้องนอนในถ้ำ", "ปูเสื่อฟาง", "ผ้าห่มหนังสัตว์", "มุมนอนในถ้ำ"), "cave_sleeping_chamber"),
+    (("ครัวในถ้ำ", "ต้มซุปในถ้ำ", "ก่อไฟในถ้ำ", "โถงถ้ำที่พัก"), "cave_kitchen_hearth"),
+    (("ห้องเก็บเสบียงในถ้ำ", "ชั้นวางหอก", "เก็บของในถ้ำ"), "cave_storage_vault"),
+    (("ระเบียงถ้ำ", "ชมวิวปากถ้ำ", "มองเห็นหุบเขา"), "cave_lookout_ledge"),
     (("วาดผนัง", "ภาพวาดผนังถ้ำ", "กำแพงถ้ำ"), "cave_painting_wall"),
-    (("ถ้ำลึก", "หินงอก", "คริสตัล"), "cave_deep"),
+    (("ถ้ำลึก", "หินงอก"), "cave_deep"),
     (("หน้าถ้ำ", "ปากถ้ำ"), "cave_mouth"),
     (("ธารน้ำแข็ง", "กำแพงน้ำแข็ง"), "ice_glacier"),
     (("หุบผา", "หุบเขาหิน", "แคนยอน", "แผ่นดินไหว"), "rocky_canyon"),
@@ -210,7 +216,11 @@ FAMILY_ROTATION = {
         "hollow_log_woods", "bamboo_grove", "giant_mushroom_woods",
         "vine_bridge_jungle", "jungle_canopy",
     ],
-    "cave": ["cave_in", "cave_painting_wall", "cave_mouth", "cave_deep", "cave_underground_pool"],
+    "cave": [
+        "cave_in", "cave_kitchen_hearth", "cave_sleeping_chamber", "cave_painting_wall",
+        "cave_storage_vault", "cave_lookout_ledge", "cave_mouth", "cave_deep",
+        "cave_crystal_grotto", "cave_underground_pool", "cave_waterfall_cavern",
+    ],
     "village": ["camp_fire", "village_huts", "craft_yard", "food_storage_camp", "totem_plaza"],
     "water": ["river", "river_stepping_stones", "waterfall", "lake", "swamp", "beach_coast"],
     "plain": ["plain", "mammoth_steppe", "rocky_canyon", "flower_meadow"],
@@ -304,12 +314,12 @@ class _SceneDirector:
                         chosen = self._next_in_family(fam)
                     break
 
-        # 3. Stay in the CURRENT scene for narration continuity (NEVER jump randomly to unrelated places!)
-        #    Only advance to another angle of the SAME outdoor family if traveling or after 3+ beats in outdoor travel.
+        # 3. Stay in the CURRENT biome family for narration continuity, rotating to a fresh angle/room
+        #    every 2 beats in rich multi-room families (cave, forest, village, water, plain) so scenes NEVER feel repetitive!
         if chosen is None and self.last_place is not None:
             if travel_cue and self.cur_family in FAMILY_ROTATION:
                 chosen = self._next_in_family(self.cur_family)
-            elif self.cur_family in ("forest", "plain", "water", "mountain") and self.streak >= 3:
+            elif self.cur_family in ("cave", "forest", "village", "water", "plain", "mountain") and self.streak >= 2:
                 chosen = self._next_in_family(self.cur_family)
             else:
                 chosen = self.last_place
@@ -475,8 +485,13 @@ def _detect_action_mood_hold(t, n):
         action, mood = "wai", "smile"
     elif any(w in t for w in ("ยื่นมือดึง", "ประคอง", "ส่งมือดึง")):
         action = "reach"
-    elif any(w in t for w in ("อุ้ม",)):
+    elif any(w in t for w in ("แบกคน", "แบกปู่", "แบกเพื่อน", "ขึ้นหลัง", "ขี่หลัง")):
+        action = "carry_person"
+    elif any(w in t for w in ("อุ้มลูก", "อุ้มเจ้า", "อุ้มเด็ก", "อุ้ม")):
         action = "carry_child"
+    elif any(w in t for w in ("แบก", "ขนซุง", "ขนฟืน", "ขนของ")):
+        action = "carry"
+        hold = "firewood" if "ฟืน" in t else ("rock" if "หิน" in t else ("basket" if "ตะกร้า" in t else "log"))
     elif any(w in t for w in ("ปาดเหงื่อ", "หอบหายใจ", "เหนื่อยแทบขาดใจ")):
         action, mood = "wipe_sweat", "tired"
     elif any(w in t for w in ("ชูปลาอวด", "อวด", "ภาคภูมิใจ")):
@@ -783,24 +798,33 @@ def _shot(n, role, t, director):
                 if gi == 0:
                     c_act, c_hold, c_mood = act_override, hold, mood
                 elif act_override in GROUP_SHARED:
-                    if act_override == "dance" and "กลอง" in t and gi == 1:
-                        c_act = "drum"
-                    elif act_override == "wash" and "ดื่มน้ำ" in t and gi % 2 == 1:
-                        c_act = "drink"
-                    elif act_override == "grill" and "ต้ม" in t and gi == 1:
-                        c_act = "stir_pot"
-                    elif act_override == "stir_pot" and "ย่าง" in t and gi >= 2:
-                        c_act = "grill"
+                    # Role-varied choreography: each person in a multi-character scene performs a distinct complementary sub-action!
+                    if act_override in ("cook", "stir_pot", "grill"):
+                        roles_ck = [("stir_pot", "ladle"), ("grill", "fish" if "ปลา" in t else "meat"), ("cut", "knife"), ("firemake", None)]
+                        c_act, c_hold = roles_ck[gi % len(roles_ck)]
+                    elif act_override == "eat":
+                        roles_eat = [("eat", "meat"), ("eat", "fish"), ("drink", "bowl"), ("eat", "berries")]
+                        c_act, c_hold = roles_eat[gi % len(roles_eat)]
+                    elif act_override == "dance":
+                        roles_dn = [("dance", None), ("drum", None), ("clap", None), ("cheer", None)]
+                        c_act, c_hold = roles_dn[gi % len(roles_dn)]
+                    elif act_override == "build":
+                        roles_bd = [("build", "hammer"), ("carry", "log"), ("chop", "axe"), ("gather", "stick")]
+                        c_act, c_hold = roles_bd[gi % len(roles_bd)]
+                    elif act_override in ("plant", "hoe", "water_plant", "harvest"):
+                        roles_fm = [("hoe", "hoe"), ("plant", "seed_pouch"), ("water_plant", "waterskin"), ("harvest", "wheat")]
+                        c_act, c_hold = roles_fm[gi % len(roles_fm)]
+                    elif act_override == "gather":
+                        roles_gt = [("gather", "basket"), ("gather", "berries"), ("point_up", None), ("carry", "firewood")]
+                        c_act, c_hold = roles_gt[gi % len(roles_gt)]
+                    elif act_override == "wash":
+                        roles_ws = [("wash", None), ("drink", "bowl"), ("wash", None), ("drink", "waterskin")]
+                        c_act, c_hold = roles_ws[gi % len(roles_ws)]
                     else:
                         c_act = act_override
-                    c_hold = (
-                        ("bowl" if gi % 2 == 1 else "waterskin") if c_act == "drink" else
-                        "ladle" if c_act == "stir_pot" else
-                        ("fish" if "ปลา" in t else "meat") if c_act == "grill" else
-                        hold if c_act in ("eat", "gather", "build", "chop", "plant", "water_plant", "harvest", "hoe", "wave_torch") else
-                        ("torch" if hold == "torch" else None)
-                    )
-                    c_mood = mood if mood != "flat" else ("happy" if c_act in ("eat", "dance", "cheer", "wave", "clap") else "flat")
+                        c_hold = hold if c_act in ("wave_torch", "chop", "fish") else ("torch" if hold == "torch" else None)
+                    mood_cycle = ("happy", "smile", "excited", "laugh")
+                    c_mood = mood if mood != "flat" else (mood_cycle[gi % len(mood_cycle)] if c_act in ("eat", "drink", "dance", "drum", "cheer", "wave", "clap") else "flat")
                 elif act_override in ("fight", "duel", "kick") and gid in ("rival_chief", "rival_warrior", "forest_tribe"):
                     c_act, c_hold, c_mood = "block", "shield", "angry"
                 elif hold == "torch":
@@ -854,6 +878,14 @@ def _shot(n, role, t, director):
         row["season"] = season
     if animals:
         row["animals"] = animals
+
+    # Dynamic atmosphere / time-of-day grading so scenes never look flat or repetitive!
+    if any(w in t for w in ("ตกเย็น", "ยามเย็น", "พลบค่ำ", "อาทิตย์ตก")):
+        row["grade"] = "sunset"
+    elif any(w in t for w in ("กลางคืน", "ตกค่ำ", "มืดสนิท", "คืนนี้", "แสงจันทร์")):
+        row["grade"] = "night"
+    elif any(w in t for w in ("รุ่งเช้า", "เช้าวัน", "แสงแดดส่อง", "ยามเช้า")):
+        row["grade"] = "warm"
 
     place_cg = world.PLACES.get(place, {}).get("cg_fx", [])
     if cg_fx:

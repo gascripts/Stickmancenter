@@ -964,7 +964,7 @@ class Scene:
             seat_lift = v_h_px * props.VEHICLE_SEAT_H.get(vehicle, 0.40) * zz - bob_raft
         elif draw_action != "swim":
             sh_scale = 1.85 if draw_action in ("sleep", "lie_down", "crawl") else (
-                1.45 if draw_action in ("sit", "eat", "warm_hands", "fish", "firemake", "sew", "knap", "craft") else 1.0
+                1.45 if draw_action in ("sit", "eat", "cook", "grill", "stir_pot", "warm_hands", "fish", "firemake", "sew", "knap", "craft") else 1.0
             )
             sh_alpha = 0.28
             if draw_action == "jump":

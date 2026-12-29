@@ -103,10 +103,11 @@ PLACES = {
             {"type": "tree", "area": [0.0, 0.10, 1.0, 0.44], "amount": 0.9},
             {"type": "grass", "area": [0.04, 0.60, 0.92, 0.14], "amount": 0.85},
         ],
-        "obstacles": [],
+        "obstacles": [{"x": 0.44, "y": 0.80, "rx": 0.085, "ry": 0.044, "kind": "bush"}],
         "props": [
             {"kind": "bush", "x": 0.16, "y": 0.71, "height": 0.16},
-            {"kind": "bush", "x": 0.84, "y": 0.71, "height": 0.16},
+            {"kind": "bush", "x": 0.44, "y": 0.80, "height": 0.17},
+            {"kind": "rock_pile", "x": 0.82, "y": 0.76, "height": 0.16},
         ],
         "cg_fx": ["butterflies", "sun_shafts"],
     },
@@ -237,7 +238,7 @@ PLACES = {
         "cg_fx": ["fireflies"],
     },
 
-    # ==================== 5 DISTINCT CAVE SCENES ====================
+    # ==================== 11 DISTINCT CAVE SCENES (ฉากในถ้ำ 11 แบบไม่ซ้ำกัน!) ====================
     "cave_in": {
         "family": "cave",
         "prompt": "inside a warm prehistoric cave home, arched cave doorway looking outside, wall torches, campfire on far left, reed sleeping mat on right, ochre cave paintings" + NOBODY,
@@ -308,9 +309,114 @@ PLACES = {
             {"type": "water", "direction": 0, "area": [0.0, 0.54, 1.0, 0.16], "amount": 0.8},
             {"type": "drip", "area": [0.20, 0.04, 0.60, 0.50], "amount": 0.8},
         ],
-        "obstacles": [],
-        "props": [],
+        "obstacles": [{"x": 0.52, "y": 0.81, "rx": 0.085, "ry": 0.045, "kind": "boulder"}],
+        "props": [{"kind": "boulder", "x": 0.52, "y": 0.81, "height": 0.17}],
         "cg_fx": ["water_caustics", "dust_shafts"],
+    },
+    "cave_sleeping_chamber": {
+        "family": "cave",
+        "prompt": "cozy prehistoric cave sleeping nook with soft fur bedding, straw mats, warm wall torches and curved sandstone ceiling" + NOBODY,
+        "ground_y": 0.84,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "glow", "area": [0.05, 0.25, 0.90, 0.55], "amount": 0.8},
+        ],
+        "obstacles": [],
+        "props": [
+            {"kind": "wall_torch", "x": 0.14, "y": 0.44, "height": 0.21},
+            {"kind": "wall_torch", "x": 0.86, "y": 0.44, "height": 0.21},
+            {"kind": "fur_bed", "x": 0.28, "y": 0.82, "height": 0.13},
+            {"kind": "straw_bed", "x": 0.54, "y": 0.83, "height": 0.12},
+            {"kind": "fur_bed", "x": 0.78, "y": 0.82, "height": 0.13},
+        ],
+        "cg_fx": ["campfire_glow"],
+    },
+    "cave_kitchen_hearth": {
+        "family": "cave",
+        "prompt": "prehistoric indoor cave cooking hearth with central stone firepit, clay soup pot, hot stone grill, hanging smoked meat rack and clay jars" + NOBODY,
+        "ground_y": 0.84,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "fire", "area": [0.42, 0.62, 0.16, 0.24], "amount": 1.0},
+            {"type": "smoke", "area": [0.42, 0.20, 0.16, 0.42], "amount": 0.85},
+            {"type": "glow", "area": [0.15, 0.30, 0.70, 0.55], "amount": 0.8},
+        ],
+        "obstacles": [{"x": 0.50, "y": 0.82, "rx": 0.085, "ry": 0.045, "kind": "cooking_pot"}],
+        "props": [
+            {"kind": "meat_rack", "x": 0.18, "y": 0.74, "height": 0.28},
+            {"kind": "cooking_pot", "x": 0.50, "y": 0.82, "height": 0.20},
+            {"kind": "stone_grill", "x": 0.76, "y": 0.77, "height": 0.19},
+            {"kind": "pot_group", "x": 0.86, "y": 0.74, "height": 0.15},
+            {"kind": "wall_torch", "x": 0.10, "y": 0.42, "height": 0.20},
+        ],
+        "cg_fx": ["campfire_glow"],
+    },
+    "cave_crystal_grotto": {
+        "family": "cave",
+        "prompt": "magical prehistoric crystal cavern glowing with giant cyan and violet amethyst crystal clusters, shimmering light shafts and flat stone floor" + NOBODY,
+        "ground_y": 0.84,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "glow", "area": [0.10, 0.18, 0.80, 0.52], "amount": 0.95},
+            {"type": "drip", "area": [0.22, 0.04, 0.56, 0.48], "amount": 0.75},
+        ],
+        "obstacles": [{"x": 0.48, "y": 0.80, "rx": 0.085, "ry": 0.045, "kind": "rock_pile"}],
+        "props": [{"kind": "rock_pile", "x": 0.48, "y": 0.80, "height": 0.18}],
+        "cg_fx": ["dust_shafts", "idea_sparkle"],
+    },
+    "cave_waterfall_cavern": {
+        "family": "cave",
+        "prompt": "subterranean prehistoric cave cavern with a glowing silver waterfall pouring from a ceiling opening into a clear cave pool behind a rocky path" + NOBODY,
+        "ground_y": 0.85,
+        "water_y": 0.70,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "waterfall", "area": [0.36, 0.12, 0.24, 0.56], "amount": 1.0},
+            {"type": "water", "direction": 0, "area": [0.0, 0.56, 1.0, 0.14], "amount": 0.85},
+        ],
+        "obstacles": [{"x": 0.66, "y": 0.81, "rx": 0.08, "ry": 0.042, "kind": "boulder"}],
+        "props": [{"kind": "boulder", "x": 0.66, "y": 0.81, "height": 0.17}],
+        "cg_fx": ["water_caustics"],
+    },
+    "cave_storage_vault": {
+        "family": "cave",
+        "prompt": "prehistoric cave supply chamber stocked with clay water jars, woven berry baskets, stacked firewood, stone table and spear weapon rack" + NOBODY,
+        "ground_y": 0.84,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "glow", "area": [0.06, 0.22, 0.88, 0.50], "amount": 0.7},
+        ],
+        "obstacles": [{"x": 0.48, "y": 0.81, "rx": 0.075, "ry": 0.042, "kind": "storage_basket"}],
+        "props": [
+            {"kind": "weapon_rack", "x": 0.16, "y": 0.74, "height": 0.28},
+            {"kind": "storage_basket", "x": 0.48, "y": 0.81, "height": 0.18},
+            {"kind": "food_pile", "x": 0.72, "y": 0.76, "height": 0.18},
+            {"kind": "log_pile", "x": 0.86, "y": 0.76, "height": 0.16},
+            {"kind": "wall_torch", "x": 0.88, "y": 0.42, "height": 0.20},
+        ],
+        "cg_fx": ["campfire_glow"],
+    },
+    "cave_lookout_ledge": {
+        "family": "cave",
+        "prompt": "wide arched cave balcony opening overlooking a sweeping sunlit prehistoric valley, mountains and forest below, stone ledge floor" + NOBODY,
+        "ground_y": 0.84,
+        "walk_x": [0.14, 0.86],
+        "indoor": True,
+        "motion": [
+            {"type": "clouds", "area": [0.18, 0.18, 0.64, 0.22], "amount": 0.85},
+            {"type": "glow", "area": [0.15, 0.25, 0.70, 0.50], "amount": 0.65},
+        ],
+        "obstacles": [],
+        "props": [
+            {"kind": "wall_torch", "x": 0.10, "y": 0.44, "height": 0.21},
+            {"kind": "drum", "x": 0.82, "y": 0.76, "height": 0.18},
+        ],
+        "cg_fx": ["sun_shafts"],
     },
     "cave_mouth": {
         "family": "cave",
@@ -938,11 +1044,16 @@ def render_place(place_key, W, H, season="summer"):
     horizon = int(gy - H * 0.14)
     lw = max(2, int(H / 260))
 
-    # ---------------- INDOOR CAVES (4 distinct cave interiors!) ----------------
+    # ---------------- INDOOR CAVES (10 distinct indoor cave interiors!) ----------------
     if info.get("indoor"):
-        deep = (86, 74, 68) if place_key in ("cave_deep", "cave_underground_pool") else (142, 112, 82)
-        wall = (118, 98, 82) if place_key in ("cave_deep", "cave_underground_pool") else (182, 146, 104)
-        floor = (116, 102, 90) if place_key in ("cave_deep", "cave_underground_pool") else (164, 136, 102)
+        if place_key == "cave_crystal_grotto":
+            deep, wall, floor = (54, 48, 86), (82, 74, 122), (88, 82, 114)
+        elif place_key in ("cave_deep", "cave_underground_pool", "cave_waterfall_cavern"):
+            deep, wall, floor = (78, 72, 76), (112, 100, 92), (110, 102, 94)
+        elif place_key in ("cave_kitchen_hearth", "cave_sleeping_chamber"):
+            deep, wall, floor = (128, 92, 66), (176, 134, 92), (156, 124, 92)
+        else:
+            deep, wall, floor = (142, 112, 82), (182, 146, 104), (164, 136, 102)
         img[:] = deep
 
         ridge = [(0, int(H * 0.24)), (int(W * 0.08), int(H * 0.12)), (int(W * 0.15), int(H * 0.26)),
@@ -953,25 +1064,35 @@ def render_place(place_key, W, H, season="summer"):
         cv2.fillPoly(img, [np.array(ridge, np.int32)], wall, cv2.LINE_AA)
         cv2.polylines(img, [np.array(ridge[:-2], np.int32)], False, INK, lw + 2, cv2.LINE_AA)
 
-        if place_key == "cave_in":
-            ax0, ax1, ay0 = int(W * 0.54), int(W * 0.74), int(H * 0.30)
-            arch_pts = np.array([[ax0, horizon], [ax0 + int((ax1 - ax0) * 0.12), int(H * 0.38)],
-                                 [(ax0 + ax1) // 2, ay0], [ax1 - int((ax1 - ax0) * 0.12), int(H * 0.38)],
+        if place_key in ("cave_in", "cave_lookout_ledge"):
+            ax0, ax1, ay0 = (int(W * 0.22), int(W * 0.78), int(H * 0.22)) if place_key == "cave_lookout_ledge" else (int(W * 0.54), int(W * 0.74), int(H * 0.30))
+            arch_pts = np.array([[ax0, horizon], [ax0 + int((ax1 - ax0) * 0.12), int(H * 0.36)],
+                                 [(ax0 + ax1) // 2, ay0], [ax1 - int((ax1 - ax0) * 0.12), int(H * 0.36)],
                                  [ax1, horizon]], np.int32)
             cv2.fillPoly(img, [arch_pts], (148, 202, 234), cv2.LINE_AA)
-            hill_pts = np.array([[ax0 + 6, horizon], [(ax0 + ax1) // 2, int(H * 0.56)], [ax1 - 6, horizon]], np.int32)
+            hill_pts = np.array([[ax0 + 6, horizon], [(ax0 + ax1) // 2, int(H * 0.52)], [ax1 - 6, horizon]], np.int32)
             cv2.fillPoly(img, [hill_pts], (104, 152, 86), cv2.LINE_AA)
             cv2.polylines(img, [arch_pts], True, (86, 72, 60), lw * 3, cv2.LINE_AA)
             cv2.polylines(img, [arch_pts], True, INK, lw + 1, cv2.LINE_AA)
         elif place_key == "cave_painting_wall":
-            # ochre handprints & bison/sun symbols across gallery wall
             for hx_p, hy_p in ((0.18, 0.34), (0.48, 0.30), (0.53, 0.36), (0.80, 0.33)):
                 cv2.circle(img, (int(W * hx_p), int(H * hy_p)), int(H * 0.022), (168, 78, 42), -1, cv2.LINE_AA)
-        elif place_key == "cave_underground_pool":
+        elif place_key in ("cave_underground_pool", "cave_waterfall_cavern"):
             wy0, wy1 = int(H * 0.55), horizon + int(H * 0.02)
             cv2.rectangle(img, (0, wy0), (W, wy1), (64, 178, 186), -1)
             cv2.line(img, (0, wy0), (W, wy0), INK, lw)
-        else:
+            if place_key == "cave_waterfall_cavern":
+                cv2.rectangle(img, (int(W * 0.38), int(H * 0.14)), (int(W * 0.56), wy1), (168, 232, 248), -1)
+                cv2.line(img, (int(W * 0.38), int(H * 0.14)), (int(W * 0.38), wy1), INK, lw)
+                cv2.line(img, (int(W * 0.56), int(H * 0.14)), (int(W * 0.56), wy1), INK, lw)
+        elif place_key == "cave_crystal_grotto":
+            # Giant glowing cyan & violet crystal clusters!
+            for cx_c, cy_c, col_c in ((0.18, 0.44, (118, 226, 248)), (0.34, 0.38, (182, 134, 242)),
+                                      (0.62, 0.42, (118, 226, 248)), (0.80, 0.36, (198, 148, 248))):
+                pts = np.array([[int(W * cx_c - 32), horizon], [int(W * cx_c), int(H * cy_c)], [int(W * cx_c + 34), horizon]], np.int32)
+                cv2.fillPoly(img, [pts], col_c, cv2.LINE_AA)
+                cv2.polylines(img, [pts], True, INK, lw, cv2.LINE_AA)
+        elif place_key == "cave_deep":
             for cx_c, cy_c in ((0.30, 0.54), (0.66, 0.50)):
                 pts = np.array([[int(W * cx_c - 24), horizon], [int(W * cx_c), int(H * cy_c)], [int(W * cx_c + 26), horizon]], np.int32)
                 cv2.fillPoly(img, [pts], (125, 215, 238), cv2.LINE_AA)
