@@ -269,7 +269,7 @@ def preview(pr, target, out_dir, first, count):
         print("->", p)
 
 
-SKILL_VERSION = "v2.8 (2026-12-29 13:00 +07:00)"
+SKILL_VERSION = "v2.9 (2026-12-29 17:50 +07:00)"
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

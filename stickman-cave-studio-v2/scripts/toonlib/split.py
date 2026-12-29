@@ -616,6 +616,17 @@ def _detect_action_mood_hold(t, n):
     if ("หิ่งห้อย" in t or "แสงจันทร์" in t) and "fireflies" not in fx:
         fx.append("fireflies")
 
+    # Kill boring deadpan "flat" monotony: infer lively storytelling mood from punctuation & beat energy!
+    if mood == "flat":
+        if "!" in t:
+            mood = "excited"
+        elif "?" in t or "ไหม" in t or "เหรอ" in t:
+            mood = "confused"
+        elif "..." in t:
+            mood = "determined"
+        else:
+            mood = ("smile", "determined", "happy", "proud", "smile", "confused")[n % 6]
+
     return action, mood, hold, sfx, fx
 
 
@@ -877,18 +888,25 @@ def _shot(n, role, t, director):
                 c_hold = hold if (gi == 0 or hold == "torch") else None
                 stage.append(_actor_entry(gid, c_act, gx, c_mood, hold=c_hold, flip=face_left))
         else:
-            calm_actions = ("talk", "point", "think", "wave", "cheer" if mood in ("happy", "smile", "excited") else "talk")
+            calm_actions = ("talk", "hands_on_hips", "present", "point_up", "shrug", "arms_crossed", "think", "wave", "clap")
             stage = [_actor_entry(who, calm_actions[n % len(calm_actions)], left_slot + 0.08 if has_big_beast else mid_slot, mood, hold=hold)]
 
+    # Dynamic punch camera on shock/panic/trip/duel beats so dramatic moments POP!
+    dramatic = (mood == "shock" or act_override in ("panic", "trip", "duel", "fight", "kick") or has_big_beast)
+    cam_mode = (
+        "shake_in" if ("earthquake" in cg_fx or act_override == "trip" or dramatic) else
+        "pan_right" if place == "mountain_trail" else
+        ("push_in" if n % 3 != 1 else "handheld")
+    )
     row = {
         "bg": place,
         "actors": stage,
         "text": t,
         "en": "",
-        "camera": ("pan_right" if place == "mountain_trail" else ("static" if n % 2 else "push_in")),
-        "camera_amount": 0.35,
-        "zoom": [1.0, 1.06, 1.0, 1.10, 1.0, 1.05][n % 6],
-        "focus": [0.5, 0.54],
+        "camera": cam_mode,
+        "camera_amount": 0.65 if dramatic else 0.38,
+        "zoom": (1.14 if dramatic else [1.0, 1.08, 1.0, 1.12, 1.04, 1.08][n % 6]),
+        "focus": [0.5, 0.52],
     }
     if extra_props:
         row["props"] = extra_props

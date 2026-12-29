@@ -1,10 +1,10 @@
 ---
 name: stickman-cave-studio-v2
-version: "2.8"
-updated_at: "2026-12-29 13:00 +07:00"
-description: "[v2.8 | Updated 2026-12-29 13:00 +07:00] Produce Thai stickman cartoon videos starring 'ไอ้ทุย' (Ai Thui) in the prehistoric cave & wilderness world (Dual-Mode topic or full script, strict 1:1 location-locked acting with ZERO cross-location reuse, 54 presets + UNLIMITED custom procedural/AI scenes, 82+ natural poses, grounded sitting/sleeping/riding, 25 wild animals & pets, DIY vehicles, Stone-Age carved rock cover font, Self-Learning & Stickmancenter auto-update hub). Renders 16:9 YouTube MP4, Stone-Age thumbnail PNG and 9:16 Shorts MP4 with Thai/EN subtitles, syllable lip-sync, living backgrounds, BGM and SFX."
+version: "2.9"
+updated_at: "2026-12-29 17:50 +07:00"
+description: "[v2.9 | Updated 2026-12-29 17:50 +07:00] Produce lively Thai stickman cartoon videos starring 'ไอ้ทุย' (Ai Thui) with elastic cartoon Squash & Stretch, explosive comic shock/laugh/scared VFX, motion-smear arcs, punchy camera zooms, Dual-Mode topic or full script, strict 1:1 location-locked acting, 54 presets + UNLIMITED custom scenes, 82+ natural poses, grounded sitting/sleeping/riding, 25 wild animals & pets, DIY vehicles, Stone-Age carved rock cover font, and Stickmancenter auto-update hub."
 ---
-# Stickman Cave Studio v2.8 (Updated: 2026-12-29 13:00 +07:00) — starring "ไอ้ทุย"
+# Stickman Cave Studio v2.9 (Updated: 2026-12-29 17:50 +07:00) — starring "ไอ้ทุย"
 
 Tell any topic through **"ไอ้ทุย" (`thui`)**, his family, pets and rival prehistoric tribes across 44 locations and all seasons. Run to the finished files without asking for storyboard approval. Deliver:
 

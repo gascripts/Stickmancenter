@@ -984,7 +984,46 @@ class Scene:
                     py_d = int(ay - 4 * u)
                     cv2.circle(frame, (px_d, py_d), max(2, int((7 if draw_action == "run" else 4) * u * zz)), (208, 182, 142), -1, cv2.LINE_AA)
 
-        M = np.array([[zz, 0, ax - anchor[0] * zz], [0, zz, (ay - seat_lift) - anchor[1] * zz]], np.float32)
+        # Elastic Cartoon Squash & Stretch + Explosive Shock Pop-Jump + Speech Bounce (makes every cut snappy & fluid!)
+        ss_x = ss_y = 1.0
+        pop_y = 0.0
+        mood_c = act.get("mood", "flat")
+        if not (mount or vehicle or toy) and draw_action not in ("sleep", "lie_down", "swim"):
+            if mood_c == "shock" or draw_action == "panic":
+                if t < 0.11:
+                    q_s = t / 0.11
+                    ss_x, ss_y = 1.0 + 0.16 * q_s, 1.0 - 0.15 * q_s
+                elif t < 0.34:
+                    q_s = (t - 0.11) / 0.23
+                    arc_p = math.sin(math.pi * q_s)
+                    pop_y = height_px * 0.22 * arc_p * zz
+                    ss_x, ss_y = 1.0 - 0.14 * arc_p, 1.0 + 0.18 * arc_p
+                elif t < 0.50:
+                    q_s = (t - 0.34) / 0.16
+                    sq_l = math.sin(math.pi * q_s)
+                    ss_x, ss_y = 1.0 + 0.14 * sq_l, 1.0 - 0.13 * sq_l
+                else:
+                    sh_b = math.sin(t * 20.0) * 0.045
+                    ss_x, ss_y = 1.0 + sh_b, 1.0 - sh_b
+            elif draw_action == "laugh" or mood_c == "laugh":
+                lb = math.sin(t * 13.0) * 0.075
+                ss_x, ss_y = 1.0 + lb, 1.0 - lb
+            elif draw_action in ("cheer", "dance", "clap") or mood_c in ("excited", "angry"):
+                eb = math.sin(t * 10.5) * 0.055
+                ss_x, ss_y = 1.0 + eb, 1.0 - eb
+                pop_y = max(0.0, math.sin(t * 10.5)) * height_px * 0.045 * zz
+            elif moving and draw_action in ("walk", "run"):
+                sb = abs(math.sin(phase)) * (0.065 if draw_action == "run" else 0.035)
+                ss_x, ss_y = 1.0 - sb * 0.7, 1.0 + sb
+            elif mouth_val > 0.16:
+                ss_x, ss_y = 1.0 - 0.032 * mouth_val, 1.0 + 0.048 * mouth_val
+            elif t < 0.24:
+                # Snappy elastic spring settle on shot entry
+                sp_e = math.sin(t * 24.0) * math.exp(-t * 12.0) * 0.08
+                ss_x, ss_y = 1.0 - sp_e, 1.0 + sp_e
+
+        zx, zy = zz * ss_x, zz * ss_y
+        M = np.array([[zx, 0, ax - anchor[0] * zx], [0, zy, (ay - seat_lift - pop_y) - anchor[1] * zy]], np.float32)
         warp_over(frame, sprite, M, float(act.get("opacity", 1.0)))
 
     def _ambient_life(self, frame, T, xform):

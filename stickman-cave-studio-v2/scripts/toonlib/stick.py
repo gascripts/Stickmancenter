@@ -532,21 +532,44 @@ def _draw_head_and_face(pen, rig, hx, hyc, face, mood, mouth_amt, t, phase, head
         _sparkle(pen, hx - 185, hyc - 185, 32 * sc1)
         _sparkle(pen, hx + 185, hyc - 145, 22 * (1.8 - sc1))
     elif mood == "shock":
-        # Radial black shock lines + twin bold yellow '!!' exclamation marks above hair!
-        for ang in (-165, -140, -40, -15):
+        # EXPLOSIVE VIRAL COMIC SHOCK: golden/white jagged lightning burst + 8 radial manga lines + flying sweat drops + twin giant '!!'
+        pulse_s = 1.0 + 0.14 * math.sin(t * 24.0)
+        for ang in (-172, -152, -130, -110, -70, -50, -28, -8):
             ra = math.radians(ang)
-            pen.line([(hx + 205 * math.cos(ra), hyc + 205 * math.sin(ra)),
-                      (hx + 265 * math.cos(ra), hyc + 265 * math.sin(ra))], 12, INK)
-        for ex_x in (-26, 26):
-            by_e = hyc - 275 + 8 * math.sin(t * 18)
-            pen.poly([(hx + ex_x - 12, by_e - 85), (hx + ex_x + 12, by_e - 85),
-                      (hx + ex_x + 8, by_e - 12), (hx + ex_x - 8, by_e - 12)], (255, 218, 52), 8)
-            pen.oval(hx + ex_x, by_e + 12, 10, 10, (255, 218, 52), 7)
+            r0 = 195.0
+            r1 = (285.0 if ang % 20 == 0 else 252.0) * pulse_s
+            col_l = (255, 224, 62) if ang in (-152, -110, -70, -28) else INK
+            pen.line([(hx + r0 * math.cos(ra), hyc + r0 * math.sin(ra)),
+                      (hx + r1 * math.cos(ra), hyc + r1 * math.sin(ra))], 13 if col_l == INK else 11, col_l)
+        # Flying blue shock sweat drops shooting outward!
+        for sd_ang, ph_s in ((-158, 0.0), (-22, 0.5)):
+            dq = (t * 2.8 + ph_s) % 1.0
+            ra = math.radians(sd_ang)
+            pen.oval(hx + (210 + dq * 95) * math.cos(ra), hyc + (210 + dq * 95) * math.sin(ra) + dq * 25,
+                     13, 21, (125, 208, 250), 6, alpha=int(255 * (1 - dq * 0.5)))
+        for ex_x in (-32, 32):
+            by_e = hyc - 285 + 12 * math.sin(t * 22.0)
+            pen.poly([(hx + ex_x - 15, by_e - 98), (hx + ex_x + 15, by_e - 98),
+                      (hx + ex_x + 10, by_e - 12), (hx + ex_x - 10, by_e - 12)], (255, 216, 42), 9)
+            pen.oval(hx + ex_x, by_e + 16, 12, 12, (255, 216, 42), 8)
     elif mood == "scared":
-        # 3 flying blue sweat droplets around trembling head!
+        # 3 flying blue sweat droplets + cute cartoon "soul leaving body" ghost wisp (วิญญาณหลุด!)
         for sd_x, sd_y, ph_s in ((-198, -110, 0.0), (-212, -35, 0.35), (196, -75, 0.7)):
-            d = (t * 1.9 + ph_s) % 1.0
-            pen.oval(hx + sd_x, hyc + sd_y + d * 42, 13, 20, (125, 204, 248), 6)
+            d = (t * 2.2 + ph_s) % 1.0
+            pen.oval(hx + sd_x, hyc + sd_y + d * 46, 13, 20, (125, 204, 248), 6)
+        sq_g = (t * 0.75) % 1.0
+        gx_w = fx + look_sign * (85 + sq_g * 75) + math.sin(t * 7.0) * 14
+        gy_w = my - 40 - sq_g * 165
+        al_g = int(205 * math.sin(math.pi * sq_g))
+        if al_g > 18:
+            pen.oval(gx_w, gy_w, 34, 42, (238, 248, 255), 6, alpha=al_g)
+            pen.oval(gx_w - 10, gy_w - 6, 5, 7, INK, 0, alpha=al_g)
+            pen.oval(gx_w + 10, gy_w - 6, 5, 7, INK, 0, alpha=al_g)
+    elif mood == "laugh":
+        # Sparkling blue tears of joy shooting from both squinted laughing eyes!
+        for side_l in (-1, 1):
+            lq = (t * 2.6 + (0.4 if side_l > 0 else 0.0)) % 1.0
+            pen.oval(fx + side_l * (118 + lq * 78), fy - 10 + lq * 58, 12, 17, (118, 202, 250), 5, alpha=int(245 * (1 - lq * 0.6)))
     elif mood == "sad":
         # Personal dark grey mini-raincloud floating above head with blue rain streaks!
         cy_cl = hyc - 295 + 6 * math.sin(t * 2.5)
@@ -1400,6 +1423,11 @@ def draw(rig, height_px, action="idle", t=0.0, phase=0.0, moving=False, face=1, 
         _prop(pen, "drumstick", prop_hand, sign, t)
         pen.line(hands[lead], 27)
     else:
+        # Dynamic cartoon motion-smear arc on fast energetic swings (makes animation look fluid & punchy!)
+        if action in ("chop", "swing_club", "fight", "punch", "duel", "wave_torch", "kick", "trip"):
+            sh_lead = hands[lead][0]
+            if abs(math.sin(t * 9.0)) > 0.55:
+                pen.arc(sh_lead[0] + sign * 32, sh_lead[1] - 18, 175, 165, -75 if sign > 0 else 105, 45 if sign > 0 else 255, 22, (255, 250, 218), alpha=150)
         if hold:
             bias = -45 if (action in ("chop", "swing_club") and math.sin(t * 6.5) > 0.3) else 0
             _prop(pen, hold, prop_hand, sign, t, angle_bias=bias)
