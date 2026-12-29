@@ -529,14 +529,44 @@ def _detect_action_mood_hold(t, n):
         action = "think"
     elif any(w in t for w in ("ชี้", "ดูนั่น", "มองดู")):
         action = "point"
-    elif any(w in t for w in ("ทักทาย", "โบกมือ", "สวัสดี", "บ๊ายบาย", "ขอบคุณ")):
+    elif any(w in t for w in ("ทักทาย", "โบกมือ", "สวัสดี", "บ๊ายบาย")):
         action = "wave"
-    elif "ปลา" in t and not hold:
-        hold = "fish"
-    elif "ไฟ" in t and "คบ" in t:
-        hold = "torch"
-    elif "หินเรืองแสง" in t or "มือถือ" in t:
-        hold, fx = "glowing_stone", ["idea_sparkle"]
+
+    # 1:1 Explicit Held-Item Detection (overrides generic tool when user explicitly says "หยิบ/ถือ/ชู + สิ่งของ"!)
+    explicit_pick = any(w in t for w in ("หยิบ", "ถือ", "ชู", "คว้า"))
+    if not hold or (explicit_pick and hold in ("ladle", "stick")):
+        has_meat = any(w in t for w in ("เนื้อสัตว์", "เนื้อหมู", "เนื้อย่าง", "เนื้อกวาง", "เนื้อแมมมอธ", "ชิ้นเนื้อ", "เนื้อ"))
+        has_fish = "ปลา" in t
+        if has_meat and (not has_fish or t.find("เนื้อ") < t.find("ปลา")):
+            hold = "meat"
+            if explicit_pick and action == "stir_pot":
+                action = "cook"
+        elif has_fish:
+            hold = "fish"
+        elif any(w in t for w in ("เบอร์รี่", "ผลไม้")):
+            hold = "berries"
+        elif "ตะกร้า" in t or "เห็ด" in t:
+            hold = "basket"
+        elif "คบเพลิง" in t or ("ไฟ" in t and "คบ" in t):
+            hold = "torch"
+        elif "ขวาน" in t:
+            hold = "axe"
+        elif "ฉมวก" in t:
+            hold = "harpoon"
+        elif "หอก" in t:
+            hold = "spear"
+        elif "กระบอง" in t:
+            hold = "club"
+        elif "โล่" in t:
+            hold = "shield"
+        elif "มีด" in t:
+            hold = "knife"
+        elif "ไม้เท้า" in t:
+            hold = "stick"
+        elif "หินเรืองแสง" in t or "มือถือ" in t:
+            hold, fx = "glowing_stone", ["idea_sparkle"]
+    if not action and hold and any(w in t for w in ("หยิบ", "ถือ", "จับ", "คว้า", "เอา")):
+        action = "present" if any(w in t for w in ("อวด", "ชู")) else "talk"
 
     if any(w in t for w in ("น้ำท่วม", "น้ำหลาก", "น้ำป่า")):
         for ef in ("flood", "rain"):
@@ -701,11 +731,26 @@ def _shot(n, role, t, director):
         if "campfire" not in bg_prop_kinds and check_act != "grill":
             extra_props.append({"kind": "campfire", "x": round(mid_slot + 0.16, 3)})
 
-    # Group-shared actions where EVERYONE in the family does the activity together (1:1 with "ทุกคน/ด้วยกัน/ล้อมวง"!)
+    # Group-shared actions where EVERYONE in the family participates together (ZERO frozen idle clones!)
     GROUP_SHARED = (
         "eat", "drink", "dance", "drum", "cheer", "wave", "warm_hands", "sit", "panic", "crouch",
-        "walk", "run", "climb_mountain", "wake_up", "stretch", "sleep", "rub_eyes", "hug", "shiver", "clap", "wai", "wave_torch",
+        "walk", "run", "climb_mountain", "wake_up", "stretch", "sleep", "rub_eyes", "hug", "shiver",
+        "clap", "wai", "wave_torch", "wash", "gather", "build", "plant", "water_plant", "harvest",
+        "hoe", "cook", "grill", "stir_pot", "firemake", "sew", "carry", "dig", "chop", "fish",
+        "paddle", "look_up", "point_up", "reach", "tiptoe", "hide", "sneak", "swim", "climb_tree", "yawn",
     )
+
+    def _reactive_pose(gi_idx, scene_mood):
+        """Give EVERY supporting/listening character a natural, varied, expressive pose (never stiff idle!)."""
+        if scene_mood in ("shock", "scared"):
+            return ("panic", "crouch", "hug", "shiver")[(gi_idx + n) % 4], "scared"
+        if scene_mood in ("happy", "excited", "laugh", "proud"):
+            return ("clap", "cheer", "hands_on_hips", "wave")[(gi_idx + n) % 4], "happy"
+        if scene_mood in ("sad", "cry", "stress", "tired"):
+            return ("comfort", "facepalm", "arms_crossed", "shrug")[(gi_idx + n) % 4], "sad"
+        if scene_mood == "angry":
+            return ("arms_crossed", "point", "hands_on_hips", "shrug")[(gi_idx + n) % 4], "angry"
+        return ("nod", "arms_crossed", "hands_on_hips", "think", "shrug", "point")[(gi_idx + n) % 6], "smile" if gi_idx % 2 else "flat"
 
     if vehicle:
         stage = [_actor_entry(who, "drive", left_slot, mood if mood != "flat" else "happy", to_x=human_right, vehicle=vehicle)]
@@ -738,17 +783,36 @@ def _shot(n, role, t, director):
                 if gi == 0:
                     c_act, c_hold, c_mood = act_override, hold, mood
                 elif act_override in GROUP_SHARED:
-                    c_act = "drum" if (act_override == "dance" and "กลอง" in t and gi == 1) else act_override
-                    c_hold = hold if c_act in ("eat", "drink") else ("torch" if hold == "torch" else None)
-                    c_mood = mood if mood != "flat" else ("happy" if c_act in ("eat", "dance", "cheer", "wave") else "flat")
+                    if act_override == "dance" and "กลอง" in t and gi == 1:
+                        c_act = "drum"
+                    elif act_override == "wash" and "ดื่มน้ำ" in t and gi % 2 == 1:
+                        c_act = "drink"
+                    elif act_override == "grill" and "ต้ม" in t and gi == 1:
+                        c_act = "stir_pot"
+                    elif act_override == "stir_pot" and "ย่าง" in t and gi >= 2:
+                        c_act = "grill"
+                    else:
+                        c_act = act_override
+                    c_hold = (
+                        ("bowl" if gi % 2 == 1 else "waterskin") if c_act == "drink" else
+                        "ladle" if c_act == "stir_pot" else
+                        ("fish" if "ปลา" in t else "meat") if c_act == "grill" else
+                        hold if c_act in ("eat", "gather", "build", "chop", "plant", "water_plant", "harvest", "hoe", "wave_torch") else
+                        ("torch" if hold == "torch" else None)
+                    )
+                    c_mood = mood if mood != "flat" else ("happy" if c_act in ("eat", "dance", "cheer", "wave", "clap") else "flat")
                 elif act_override in ("fight", "duel", "kick") and gid in ("rival_chief", "rival_warrior", "forest_tribe"):
                     c_act, c_hold, c_mood = "block", "shield", "angry"
                 elif hold == "torch":
-                    c_act, c_hold, c_mood = ("drum" if ("กลอง" in t and gi >= 2) else "point"), ("torch" if gi < 2 else None), "determined"
+                    c_act, c_hold, c_mood = ("drum" if ("กลอง" in t and gi >= 2) else "wave_torch"), ("torch" if gi < 2 else None), "determined"
                 else:
-                    c_act = "laugh" if "หัวเราะ" in t else ("facepalm" if "กุมขมับ" in t else "idle")
+                    if "หัวเราะ" in t:
+                        c_act, c_mood = "laugh", "laugh"
+                    elif "กุมขมับ" in t:
+                        c_act, c_mood = "facepalm", "sad"
+                    else:
+                        c_act, c_mood = _reactive_pose(gi, mood)
                     c_hold = None
-                    c_mood = "laugh" if c_act == "laugh" else ("sad" if c_act == "facepalm" else "flat")
                 stage.append(_actor_entry(gid, c_act, gx, c_mood, hold=c_hold, flip=face_left))
     elif inherited_activity:
         ia_id, ia_act, ia_hold = inherited_activity
@@ -764,9 +828,12 @@ def _shot(n, role, t, director):
             for gi, gid in enumerate(cast_ids):
                 gx = left_slot + (human_right - left_slot) * (gi / max(1, k_n - 1))
                 face_left = (gi >= k_n // 2) and not has_big_beast
-                c_act = "talk" if gi == 0 else ("nod" if (gi == 1 and n % 2 == 0) else "idle")
+                if gi == 0:
+                    c_act, c_mood = "talk", mood
+                else:
+                    c_act, c_mood = _reactive_pose(gi, mood)
                 c_hold = hold if (gi == 0 or hold == "torch") else None
-                stage.append(_actor_entry(gid, c_act, gx, mood if gi == 0 else "flat", hold=c_hold, flip=face_left))
+                stage.append(_actor_entry(gid, c_act, gx, c_mood, hold=c_hold, flip=face_left))
         else:
             calm_actions = ("talk", "point", "think", "wave", "cheer" if mood in ("happy", "smile", "excited") else "talk")
             stage = [_actor_entry(who, calm_actions[n % len(calm_actions)], left_slot + 0.08 if has_big_beast else mid_slot, mood, hold=hold)]

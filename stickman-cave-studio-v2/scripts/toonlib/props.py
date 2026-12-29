@@ -14,7 +14,7 @@ PROPS = (
     "cooking_pot", "pot_group", "storage_basket", "food_pile", "weapon_rack", "drying_hide",
     "wall_torch", "cave_painting", "water_jar", "boulder", "rock_pile",
     "log", "log_pile", "drum", "skull",
-    "bush", "fern", "tree_climbable", "hut",
+    "bush", "fern", "tree_climbable", "hut", "hollow_log_shelter",
     # DIY Prehistoric Vehicles (รถประดิษฐ์เองยุคหิน!)
     "stone_cart", "stone_bike", "log_raft", "mammoth_chariot", "glider_wings",
     # Houses & Leaving the Cave (สร้างบ้าน / ที่อยู่อาศัย!)
@@ -114,6 +114,7 @@ PROP_META = {
     "cave_painting": (0.28, 0.0, 0.0, True),
     "fern": (0.16, 0.0, 0.0, True),
     "tree_climbable": (0.76, 0.090, 0.048, False),
+    "hollow_log_shelter": (0.42, 0.0, 0.0, True),
 }
 CUSTOM_SPRITES = {}
 
@@ -146,6 +147,20 @@ def draw(kind, height_px, t=0.0, flip=False, season="summer"):
         pen.line([(-310, -132), (185, -132)], 10, WOOD_DARK)
         pen.line([(-220, -68), (270, -68)], 10, WOOD_DARK)
         pen.line([(-360, -100), (-85, -100)], 8, WOOD_DARK)
+
+    elif kind == "hollow_log_shelter":
+        # Giant mossy fallen hollow tree trunk with wide dark cozy opening for sleeping INSIDE!
+        pen.poly([(-520, -370), (480, -370), (510, -12), (-520, -12)], (142, 92, 48), 14)
+        for mx_l in (-390, -150, 120, 340):
+            pen.oval(mx_l, -365, 105, 34, foliage, 9)
+        pen.line([(-470, -255), (-300, -255)], 10, WOOD_DARK)
+        pen.line([(-450, -145), (-310, -145)], 10, WOOD_DARK)
+        pen.line([(330, -250), (460, -250)], 10, WOOD_DARK)
+        # Huge dark hollow opening cut into the front-center of the trunk!
+        pen.oval(0, -180, 310, 178, (198, 154, 96), 13)
+        pen.oval(0, -174, 272, 152, (46, 30, 20), 11)
+        # Cozy dry straw floor inside the hollow
+        pen.poly([(-235, -48), (245, -48), (210, -14), (-200, -14)], (214, 178, 92), 8)
 
     elif kind == "log_pile":
         # Stacked pyramid of 6 cut firewood logs outside cave entrance

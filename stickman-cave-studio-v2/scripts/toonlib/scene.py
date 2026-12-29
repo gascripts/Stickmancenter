@@ -487,7 +487,11 @@ class Scene:
             elif "to_x" in act and abs(raw_to_x - raw_x) < 0.03:
                 raw_to_x = raw_x
 
-            if action in ("sleep", "lie_down") and "x" not in act:
+            if action in ("sleep", "lie_down", "wake_up", "rub_eyes", "stretch") and any(pr["kind"] == "hollow_log_shelter" for pr in self.props):
+                hl = [pr for pr in self.props if pr["kind"] == "hollow_log_shelter"][0]
+                if idx == 0:
+                    raw_x = raw_to_x = hl["x"]
+            elif action in ("sleep", "lie_down") and "x" not in act:
                 beds = [pr for pr in self.props if pr["kind"] in ("straw_bed", "fur_bed")]
                 if beds:
                     raw_x = raw_to_x = beds[0]["x"]
@@ -1072,7 +1076,7 @@ class Scene:
         any_climbing_tree = any(a.get("action") == "climb_tree" for a in self.j["actors"])
         render_queue = []
         for pr in self.props:
-            if pr["kind"] in ("cave_painting", "wall_torch", "straw_bed", "fur_bed", "hut"):
+            if pr["kind"] in ("cave_painting", "wall_torch", "straw_bed", "fur_bed", "hut", "hollow_log_shelter"):
                 sort_y = 0.10
             elif pr["kind"] == "tree_climbable" and any_climbing_tree:
                 sort_y = 0.10
