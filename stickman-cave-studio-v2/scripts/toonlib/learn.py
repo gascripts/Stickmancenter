@@ -1,0 +1,376 @@
+"""Self-Learning & Central Shared Hub Engine (toonlib/learn.py).
+Allows Stickman Cave Studio to:
+  1. Create & register NEW places, animals (custom PNG sprites), props/vehicles (custom PNG sprites),
+     characters (custom rigs & Thai aliases), and Thai keywords BEFORE rendering.
+  2. Persist learned assets into custom_library.json (project-local, skill-dir, or shared central hub).
+  3. Sync with the Central GitHub Hub (https://github.com/gascripts/Stickmancenter.git) via `toon.py sync pull/push`
+     so multiple users share a continuously growing prehistoric asset database!
+"""
+import json
+import os
+import shutil
+import subprocess
+
+import cv2
+import numpy as np
+from PIL import Image
+
+DEFAULT_CENTER_REPO = "https://github.com/gascripts/Stickmancenter.git"
+SKILL_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+DEFAULT_CACHE_DIR = os.path.join(os.path.expanduser("~"), ".stickmancenter")
+
+EMPTY_LIBRARY = {
+    "center_repo": DEFAULT_CENTER_REPO,
+    "places": {},
+    "animals": {},
+    "props": {},
+    "characters": {},
+    "keywords": [],
+}
+
+
+def _center_repo():
+    return os.environ.get("STICKMAN_CENTER_REPO", DEFAULT_CENTER_REPO)
+
+
+def _shared_dir():
+    return os.environ.get("STICKMAN_SHARED_DIR", DEFAULT_CACHE_DIR)
+
+
+def _library_roots():
+    """Return ordered list of roots to load custom_library.json from (lowest -> highest priority)."""
+    roots = [SKILL_ROOT]
+    sdir = _shared_dir()
+    if sdir and os.path.abspath(sdir) != SKILL_ROOT and os.path.isdir(sdir):
+        roots.append(os.path.abspath(sdir))
+    cwd = os.path.abspath(os.getcwd())
+    if cwd not in roots:
+        roots.append(cwd)
+    return roots
+
+
+def _writable_root():
+    """Prefer SKILL_ROOT if writable (local install), else fall back to current working directory (read-only cloud sandbox)."""
+    probe = os.path.join(SKILL_ROOT, ".write_probe")
+    try:
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        return SKILL_ROOT
+    except OSError:
+        return os.path.abspath(os.getcwd())
+
+
+def _load_json(path):
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _save_json(path, data):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def _resolve_asset(root, rel_path):
+    if not rel_path:
+        return None
+    if os.path.isabs(rel_path) and os.path.isfile(rel_path):
+        return rel_path
+    cand = os.path.join(root, rel_path)
+    return cand if os.path.isfile(cand) else None
+
+
+def load_merged():
+    """Load and merge custom_library.json across skill, shared central cache, and current project."""
+    merged = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+              for k, v in EMPTY_LIBRARY.items()}
+    for root in _library_roots():
+        data = _load_json(os.path.join(root, "custom_library.json"))
+        if not data:
+            continue
+        if data.get("center_repo"):
+            merged["center_repo"] = data["center_repo"]
+        for sec in ("places", "animals", "props", "characters"):
+            for k, item in (data.get(sec) or {}).items():
+                entry = dict(item)
+                if "image" in entry:
+                    resolved = _resolve_asset(root, entry["image"])
+                    if resolved:
+                        entry["_image_abs"] = resolved
+                merged[sec][k] = entry
+        for kw in (data.get("keywords") or []):
+            if kw not in merged["keywords"]:
+                merged["keywords"].append(kw)
+    return merged
+
+
+def load_custom_png(image_path, height_px, flip=False, bob_y=0.0):
+    """Load any user/AI-generated PNG (transparent or green-screen) into a premultiplied RGBA sprite anchored at bottom-center."""
+    im = Image.open(image_path).convert("RGBA")
+    arr = np.array(im)
+    # Auto-key pure green background if opaque green screen was generated
+    if int(arr[:, :, 3].min()) == 255:
+        g_mask = (arr[:, :, 1] > 180) & (arr[:, :, 0] < 110) & (arr[:, :, 2] < 110)
+        if g_mask.mean() > 0.15:
+            arr[g_mask, 3] = 0
+    # Trim empty transparent margins
+    ys, xs = np.where(arr[:, :, 3] > 12)
+    if len(xs) > 0 and len(ys) > 0:
+        arr = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    if flip:
+        arr = arr[:, ::-1].copy()
+    h0, w0 = arr.shape[:2]
+    target_h = max(8, int(round(height_px)))
+    target_w = max(8, int(round(w0 * target_h / max(1, h0))))
+    resized = cv2.resize(arr, (target_w, target_h), interpolation=cv2.INTER_AREA)
+    # Premultiply RGB by alpha for scene.warp_over()
+    out = resized.astype(np.float32)
+    alpha = out[:, :, 3:4] / 255.0
+    out[:, :, :3] *= alpha
+    sprite = np.clip(out, 0, 255).astype(np.uint8)
+    anchor = (target_w / 2.0, target_h - 4.0 + bob_y)
+    return sprite, anchor
+
+
+def apply_all():
+    """Inject all learned places, animals, props, characters, and Thai keywords into the live engine."""
+    from . import creatures, props, split, stick, world
+
+    lib = load_merged()
+
+    # 1. Places
+    for pid, p in lib["places"].items():
+        fam = p.get("family", "forest")
+        world.PLACES[pid] = {
+            "family": fam,
+            "prompt": p.get("prompt", f"prehistoric {pid} landscape, flat 2D cave cartoon"),
+            "ground_y": float(p.get("ground_y", 0.84)),
+            "walk_x": p.get("walk_x", [0.14, 0.86]),
+            "motion": p.get("motion", [{"type": "clouds", "area": [0.0, 0.0, 1.0, 0.25], "amount": 0.45}]),
+            "obstacles": p.get("obstacles", []),
+            "props": p.get("props", []),
+            "cg_fx": p.get("cg_fx", []),
+            "indoor": bool(p.get("indoor", False)),
+        }
+        if fam in world.FAMILIES and pid not in world.FAMILIES[fam]:
+            world.FAMILIES[fam].append(pid)
+        kws = tuple(p.get("keywords") or [])
+        if kws:
+            entry = (kws, pid)
+            if entry not in split.EXACT_PLACE_KEYWORDS:
+                split.EXACT_PLACE_KEYWORDS = (entry,) + tuple(split.EXACT_PLACE_KEYWORDS)
+
+    # 2. Custom Animals (with PNG sprites!)
+    for aid, a in lib["animals"].items():
+        if aid not in creatures.ANIMALS:
+            creatures.ANIMALS = tuple(creatures.ANIMALS) + (aid,)
+        creatures.DEFAULT_HEIGHT[aid] = float(a.get("height", 0.44))
+        creatures.WIDTH_RATIO[aid] = float(a.get("width_ratio", 1.15))
+        if a.get("flyer") and aid not in creatures.FLYING:
+            creatures.FLYING = tuple(creatures.FLYING) + (aid,)
+        if a.get("mount_seat_h") is not None:
+            creatures.MOUNT_SEAT_H[aid] = float(a["mount_seat_h"])
+        if a.get("_image_abs"):
+            creatures.CUSTOM_SPRITES[aid] = a["_image_abs"]
+        kws = tuple(a.get("keywords") or [])
+        if kws:
+            entry = (kws, aid)
+            if entry not in split.ANIMAL_KEYWORDS:
+                split.ANIMAL_KEYWORDS = (entry,) + tuple(split.ANIMAL_KEYWORDS)
+
+    # 3. Custom Props / Vehicles (with PNG sprites!)
+    for pid, p in lib["props"].items():
+        if pid not in props.PROPS:
+            props.PROPS = tuple(props.PROPS) + (pid,)
+        props.PROP_META[pid] = (
+            float(p.get("height", 0.30)),
+            float(p.get("rx", 0.075)),
+            float(p.get("ry", 0.045)),
+            bool(p.get("passable", True)),
+        )
+        if p.get("vehicle_seat_h") is not None:
+            if pid not in props.VEHICLES:
+                props.VEHICLES = tuple(props.VEHICLES) + (pid,)
+            props.VEHICLE_SEAT_H[pid] = float(p["vehicle_seat_h"])
+        if p.get("_image_abs"):
+            props.CUSTOM_SPRITES[pid] = p["_image_abs"]
+
+    # 4. Custom Characters
+    for cid, c in lib["characters"].items():
+        base = dict(stick.PRESETS.get(c.get("preset", "man"), stick.PRESETS["man"]))
+        for rk in ("hair", "hair_color", "headband", "hide", "beard", "mustache", "bone", "necklace", "feathers", "horn_hat", "leaf_crown", "warpaint"):
+            if rk in c and c[rk] is not None:
+                base[rk] = c[rk]
+        stick.PRESETS[cid] = base
+        if cid not in split.ROLES:
+            split.ROLES[cid] = (c.get("voice", "Enceladus"), "village", c.get("direction", f"ตัวละครยุคหิน {cid}"))
+        aliases = [al for al in (c.get("aliases") or []) if al]
+        for al in aliases:
+            split.ROLE_ALIASES[al] = cid
+        if aliases:
+            entry = (tuple(aliases), cid)
+            if entry not in split.MENTIONED_CAST:
+                split.MENTIONED_CAST = (entry,) + tuple(split.MENTIONED_CAST)
+
+    # 5. Custom Thai Action/Hold Keywords
+    split.CUSTOM_ACTION_KEYWORDS = list(lib.get("keywords") or [])
+    return lib
+
+
+def _open_target_library(target_root=None):
+    root = target_root or _writable_root()
+    path = os.path.join(root, "custom_library.json")
+    data = _load_json(path) or {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+                                for k, v in EMPTY_LIBRARY.items()}
+    return root, path, data
+
+
+def _copy_asset(src_path, root, subfolder, asset_id):
+    ext = os.path.splitext(src_path)[1].lower() or ".png"
+    rel = os.path.join("custom_assets", subfolder, f"{asset_id}{ext}").replace("\\", "/")
+    dst = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.abspath(src_path) != os.path.abspath(dst):
+        shutil.copy2(src_path, dst)
+    return rel
+
+
+def learn_place(pid, prompt, keywords=(), ground_y=0.84, family="forest", indoor=False, target_root=None):
+    root, path, data = _open_target_library(target_root)
+    data["places"][pid] = {
+        "prompt": prompt,
+        "keywords": [k.strip() for k in keywords if k.strip()],
+        "ground_y": float(ground_y),
+        "family": family,
+        "indoor": bool(indoor),
+    }
+    _save_json(path, data)
+    apply_all()
+    return path
+
+
+def learn_animal(aid, image_path, keywords=(), height=0.46, width_ratio=1.15, flyer=False, mount_seat_h=None, target_root=None):
+    root, path, data = _open_target_library(target_root)
+    rel = _copy_asset(image_path, root, "animals", aid)
+    entry = {
+        "image": rel,
+        "keywords": [k.strip() for k in keywords if k.strip()],
+        "height": float(height),
+        "width_ratio": float(width_ratio),
+        "flyer": bool(flyer),
+    }
+    if mount_seat_h is not None:
+        entry["mount_seat_h"] = float(mount_seat_h)
+    data["animals"][aid] = entry
+    _save_json(path, data)
+    apply_all()
+    return path
+
+
+def learn_prop(pid, image_path, keywords=(), height=0.30, rx=0.075, ry=0.045, passable=True, vehicle_seat_h=None, target_root=None):
+    root, path, data = _open_target_library(target_root)
+    rel = _copy_asset(image_path, root, "props", pid)
+    entry = {
+        "image": rel,
+        "keywords": [k.strip() for k in keywords if k.strip()],
+        "height": float(height),
+        "rx": float(rx),
+        "ry": float(ry),
+        "passable": bool(passable),
+    }
+    if vehicle_seat_h is not None:
+        entry["vehicle_seat_h"] = float(vehicle_seat_h)
+    data["props"][pid] = entry
+    _save_json(path, data)
+    apply_all()
+    return path
+
+
+def learn_character(cid, aliases=(), preset="man", hide=None, hair=None, headband=None, feathers=False, target_root=None):
+    root, path, data = _open_target_library(target_root)
+    entry = {"preset": preset, "aliases": [a.strip() for a in aliases if a.strip()]}
+    if hide:
+        entry["hide"] = [int(x) for x in hide]
+    if hair:
+        entry["hair"] = hair
+    if headband:
+        entry["headband"] = [int(x) for x in headband]
+    if feathers:
+        entry["feathers"] = True
+    data["characters"][cid] = entry
+    _save_json(path, data)
+    apply_all()
+    return path
+
+
+def learn_keyword(action, words, hold=None, target_root=None):
+    root, path, data = _open_target_library(target_root)
+    entry = {"action": action, "words": [w.strip() for w in words if w.strip()]}
+    if hold:
+        entry["hold"] = hold
+    data["keywords"].append(entry)
+    _save_json(path, data)
+    apply_all()
+    return path
+
+
+def sync_pull(repo_url=None):
+    """Pull shared community assets & custom_library.json from Stickmancenter GitHub Hub."""
+    url = repo_url or _center_repo()
+    cache = _shared_dir()
+    if os.path.isdir(os.path.join(cache, ".git")):
+        r = subprocess.run(["git", "-C", cache, "pull", "--ff-only"], capture_output=True, text=True)
+        if r.returncode != 0:
+            return False, (r.stderr or r.stdout).strip()
+    else:
+        os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
+        r = subprocess.run(["git", "clone", "--depth", "1", url, cache], capture_output=True, text=True)
+        if r.returncode != 0:
+            return False, (r.stderr or r.stdout).strip()
+    lib = apply_all()
+    return True, f"ซิงก์จาก {url} สำเร็จ (places={len(lib['places'])}, animals={len(lib['animals'])}, props={len(lib['props'])}, chars={len(lib['characters'])})"
+
+
+def sync_push(message="Add learned assets to Stickmancenter", repo_url=None):
+    """Merge local learned assets into the Stickmancenter clone, commit & push for all users."""
+    url = repo_url or _center_repo()
+    cache = _shared_dir()
+    if not os.path.isdir(os.path.join(cache, ".git")):
+        ok, info = sync_pull(url)
+        if not ok:
+            return False, info
+
+    # Merge skill + cwd custom_library.json & custom_assets/ into cache
+    merged = load_merged()
+    clean_lib = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+                 for k, v in EMPTY_LIBRARY.items()}
+    clean_lib["center_repo"] = url
+    for sec in ("places", "animals", "props", "characters"):
+        for k, item in merged[sec].items():
+            entry = {ek: ev for ek, ev in item.items() if not ek.startswith("_")}
+            if item.get("_image_abs") and entry.get("image"):
+                dst = os.path.join(cache, entry["image"])
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                if os.path.abspath(item["_image_abs"]) != os.path.abspath(dst):
+                    shutil.copy2(item["_image_abs"], dst)
+            clean_lib[sec][k] = entry
+    clean_lib["keywords"] = merged["keywords"]
+    _save_json(os.path.join(cache, "custom_library.json"), clean_lib)
+
+    subprocess.run(["git", "-C", cache, "add", "custom_library.json", "custom_assets"], capture_output=True, text=True)
+    st = subprocess.run(["git", "-C", cache, "status", "--porcelain"], capture_output=True, text=True)
+    if not st.stdout.strip():
+        return True, "ไม่มีข้อมูลใหม่ที่ต้องอัปโหลดขึ้นคลังกลาง"
+    c = subprocess.run(["git", "-C", cache, "commit", "-m", message], capture_output=True, text=True)
+    if c.returncode != 0:
+        return False, (c.stderr or c.stdout).strip()
+    p = subprocess.run(["git", "-C", cache, "push"], capture_output=True, text=True)
+    if p.returncode != 0:
+        return False, f"commit ในเครื่องแล้ว แต่ push ไม่ผ่าน (ตรวจสิทธิ์ GitHub): {(p.stderr or p.stdout).strip()}"
+    return True, f"อัปโหลดของใหม่ขึ้นคลังกลาง {url} เรียบร้อยแล้ว!"
